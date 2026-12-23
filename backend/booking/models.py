@@ -64,6 +64,17 @@ class BookingLine(models.Model):
     unit_price = models.PositiveIntegerField()
     nights = models.PositiveSmallIntegerField()
     room_number = models.CharField(max_length=30, blank=True)
+    room_unit = models.ForeignKey(HotelRoom, on_delete=models.SET_NULL, null=True, blank=True, related_name="booking_lines")
+
+class HotelRoom(models.Model):
+    room_type = models.ForeignKey(RoomType, on_delete=models.CASCADE, related_name="physical_rooms")
+    number = models.CharField(max_length=30)
+    is_active = models.BooleanField(default=True)
+    class Meta:
+        unique_together = ("room_type", "number")
+        ordering = ["number"]
+    def __str__(self):
+        return f"{self.room_type.hotel.name} — {self.room_type.name} — {self.number}"
 
 class PaymentRecord(models.Model):
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="payments")
