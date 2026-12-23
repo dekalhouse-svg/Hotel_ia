@@ -12,7 +12,8 @@ class Command(BaseCommand):
         admin.is_superuser = True
         admin.set_password("HotelConnectDemo2026!")
         admin.save()
-        owner, _ = User.objects.get_or_create(username="demo_owner", defaults={"email": "owner@hotelconnect.local"})
+        owner, _ = User.objects.get_or_create(username="demo_owner", defaults={"email": "dekalhouse@gmail.com"})
+        owner.email = "dekalhouse@gmail.com"
         owner.set_password("OwnerDemo2026!")
         owner.save()
         guest, _ = User.objects.get_or_create(username="demo_client", defaults={"email": "client@hotelconnect.local"})
