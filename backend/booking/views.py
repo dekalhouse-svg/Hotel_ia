@@ -1,0 +1,180 @@
+from datetime import timedelta
+from secrets import token_hex
+from django.db import transaction
+from django.db.models import Q
+from django.utils.dateparse import parse_date
+from rest_framework import generics
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.authentication import BasicAuthentication
+from django.contrib.auth import get_user_model
+from .models import Hotel, RoomType, Inventory, Booking, BookingLine, Review, Favorite, PaymentRecord, Notification
+from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, PaymentSerializer
+
+class HotelList(generics.ListAPIView):
+    serializer_class = HotelSerializer
+    permission_classes = [AllowAny]
+    def get_queryset(self):
+        qs = Hotel.objects.filter(status="approved").prefetch_related("rooms")
+        city = self.request.query_params.get("city")
+        q = self.request.query_params.get("q")
+        if city:
+            qs = qs.filter(city__icontains=city)
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(description__icontains=q) | Q(address__icontains=q))
+        return qs
+
+class HotelDetail(generics.RetrieveAPIView):
+    queryset = Hotel.objects.filter(status="approved").prefetch_related("rooms")
+    serializer_class = HotelSerializer
+    lookup_field = "slug"
+    permission_classes = [AllowAny]
+
+class BookingList(generics.ListAPIView):
+    serializer_class = BookingSerializer
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self):
+        return Booking.objects.filter(guest=self.request.user).prefetch_related("lines", "lines__room_type")
+
+class CreateBooking(APIView):
+    permission_classes = [IsAuthenticated]
+    @transaction.atomic
+    def post(self, request):
+        hotel_id = request.data.get("hotel_id")
+        check_in = parse_date(request.data.get("check_in", ""))
+        check_out = parse_date(request.data.get("check_out", ""))
+        guests = int(request.data.get("guests", 1))
+        items = request.data.get("rooms", [])
+        if not check_in or not check_out or check_out <= check_in or not items:
+            return Response({"detail": "Dates ou chambres invalides."}, status=400)
+        if (check_out - check_in).days > 30:
+            return Response({"detail": "La durée maximale de démonstration est de 30 nuits."}, status=400)
+        hotel = Hotel.objects.filter(id=hotel_id, status="approved").first()
+        if not hotel:
+            return Response({"detail": "Hôtel introuvable."}, status=404)
+        nights = (check_out - check_in).days
+        chosen, total = [], 0
+        for item in items:
+            room = RoomType.objects.select_for_update().filter(id=item.get("room_type_id"), hotel=hotel).first()
+            qty = int(item.get("quantity", 1))
+            if not room or qty < 1 or guests > room.capacity * qty:
+                return Response({"detail": "Type de chambre ou capacité invalide."}, status=400)
+            for offset in range(nights):
+                day = check_in + timedelta(days=offset)
+                inv, _ = Inventory.objects.select_for_update().get_or_create(room_type=room, date=day, defaults={"available_units": room.total_units})
+                if inv.available_units < qty:
+                    return Response({"detail": f"Disponibilité insuffisante pour {room.name} le {day}."}, status=409)
+            chosen.append((room, qty))
+            total += room.price_per_night * qty * nights
+        booking = Booking.objects.create(reference="HC-" + token_hex(4).upper(), guest=request.user, hotel=hotel, check_in=check_in, check_out=check_out, guests=guests, total_amount=total)
+        for room, qty in chosen:
+            for offset in range(nights):
+                inv = Inventory.objects.select_for_update().get(room_type=room, date=check_in + timedelta(days=offset))
+                inv.available_units -= qty
+                inv.save(update_fields=["available_units"])
+            BookingLine.objects.create(booking=booking, room_type=room, quantity=qty, unit_price=room.price_per_night, nights=nights)
+        Notification.objects.create(user=request.user, title="Réservation confirmée", body=f"Votre réservation {booking.reference} est enregistrée. Paiement sur place.")
+        return Response(BookingSerializer(booking).data, status=201)
+
+class CancelBooking(APIView):
+    permission_classes = [IsAuthenticated]
+    @transaction.atomic
+    def post(self, request, pk):
+        booking = Booking.objects.select_for_update().filter(pk=pk, guest=request.user).first()
+        if not booking:
+            return Response({"detail": "Réservation introuvable."}, status=404)
+        if booking.status == "cancelled":
+            return Response({"detail": "Déjà annulée."}, status=400)
+        if booking.status == "completed":
+            return Response({"detail": "Une réservation terminée ne peut pas être annulée."}, status=400)
+        for line in booking.lines.select_related("room_type"):
+            for offset in range((booking.check_out - booking.check_in).days):
+                day = booking.check_in + timedelta(days=offset)
+                inv, _ = Inventory.objects.select_for_update().get_or_create(room_type=line.room_type, date=day, defaults={"available_units": line.room_type.total_units})
+                inv.available_units = min(line.room_type.total_units, inv.available_units + line.quantity)
+                inv.save(update_fields=["available_units"])
+        booking.status = "cancelled"
+        booking.save(update_fields=["status"])
+        return Response({"detail": "Réservation annulée."})
+
+class ReviewList(generics.ListCreateAPIView):
+    serializer_class = ReviewSerializer
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self):
+        return Review.objects.filter(hotel_id=self.kwargs["hotel_id"]).select_related("user")
+    def post(self, request, *args, **kwargs):
+        hotel = Hotel.objects.filter(pk=self.kwargs["hotel_id"], status="approved").first()
+        if not hotel:
+            return Response({"detail": "Hôtel introuvable."}, status=404)
+        if not Booking.objects.filter(guest=request.user, hotel=hotel, status__in=["confirmed", "completed"]).exists():
+            return Response({"detail": "Un séjour réservé est nécessaire pour publier un avis."}, status=403)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(user=request.user, hotel=hotel)
+        return Response(serializer.data, status=201)
+
+class FavoriteList(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        hotels = [f.hotel for f in Favorite.objects.filter(user=request.user).select_related("hotel")]
+        return Response(HotelSerializer(hotels, many=True).data)
+    def post(self, request):
+        hotel = Hotel.objects.filter(pk=request.data.get("hotel_id"), status="approved").first()
+        if not hotel:
+            return Response({"detail": "Hôtel introuvable."}, status=404)
+        fav, created = Favorite.objects.get_or_create(user=request.user, hotel=hotel)
+        if not created:
+            fav.delete()
+            return Response({"saved": False})
+        return Response({"saved": True}, status=201)
+
+class MyPayments(APIView):
+    permission_classes = [IsAuthenticated]
+    def post(self, request, booking_id):
+        booking = Booking.objects.filter(pk=booking_id, hotel__owner=request.user).first()
+        if not booking:
+            return Response({"detail": "Réservation introuvable ou accès refusé."}, status=404)
+        amount = int(request.data.get("amount", 0))
+        already = sum(p.amount for p in booking.payments.all())
+        if amount <= 0 or already + amount > booking.total_amount:
+            return Response({"detail": "Montant encaissé invalide."}, status=400)
+        record = PaymentRecord.objects.create(booking=booking, amount=amount, note=request.data.get("note", ""), received_by=request.user)
+        paid = already + amount
+        booking.payment_status = "paid" if paid == booking.total_amount else "partial"
+        booking.save(update_fields=["payment_status"])
+        return Response(PaymentSerializer(record).data, status=201)
+
+class Dashboard(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        user = request.user
+        if user.is_staff:
+            return Response({"role": "admin", "hotels": Hotel.objects.count(), "pending_hotels": Hotel.objects.filter(status="pending").count(), "bookings": Booking.objects.count(), "users": get_user_model().objects.count()})
+        owned = Hotel.objects.filter(owner=user)
+        if owned.exists():
+            return Response({"role": "owner", "hotels": owned.count(), "bookings": Booking.objects.filter(hotel__in=owned).count(), "revenue_recorded": sum(p.amount for p in PaymentRecord.objects.filter(booking__hotel__in=owned))})
+        return Response({"role": "client", "bookings": Booking.objects.filter(guest=user).count(), "favorites": Favorite.objects.filter(user=user).count()})
+
+class GuidedAssistant(APIView):
+    permission_classes = [AllowAny]
+    def post(self, request):
+        message = (request.data.get("message") or "").lower()
+        if any(x in message for x in ["bonjour", "salut", "hello"]):
+            answer, step = "Bonjour ! Je peux vous aider à trouver un hôtel. Dans quelle ville souhaitez-vous séjourner : Cotonou, Abomey-Calavi ou Porto-Novo ?", "ask_city"
+        elif any(x in message for x in ["cotonou", "abomey", "porto"]):
+            city = "Cotonou" if "cotonou" in message else ("Abomey-Calavi" if "abomey" in message else "Porto-Novo")
+            hotels = Hotel.objects.filter(city__icontains=city, status="approved")
+            answer = f"Voici les hôtels disponibles à {city} : " + (", ".join(h.name for h in hotels) if hotels.exists() else "aucun hôtel de démonstration pour le moment.")
+            step = "show_results"
+        elif "réservation" in message or "reserver" in message or "réserver" in message:
+            answer, step = "Pour préparer une réservation, choisissez d'abord un hôtel, puis ses dates et le nombre de chambres. Vous pourrez vérifier le devis avant de confirmer.", "booking_help"
+        else:
+            answer, step = "Je peux rechercher un hôtel par ville, présenter les établissements et expliquer comment réserver. Essayez : « Je cherche un hôtel à Cotonou ».", "help"
+        return Response({"intent": step, "answer": answer, "fallback": True})
+
+class AuthCheck(APIView):
+    authentication_classes = [BasicAuthentication]
+    permission_classes = [IsAuthenticated]
+    def post(self, request):
+        return Response({"authenticated": True, "username": request.user.username, "is_staff": request.user.is_staff})
