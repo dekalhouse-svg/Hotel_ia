@@ -62,6 +62,7 @@ class BookingLine(models.Model):
     quantity = models.PositiveSmallIntegerField(default=1)
     unit_price = models.PositiveIntegerField()
     nights = models.PositiveSmallIntegerField()
+    room_number = models.CharField(max_length=30, blank=True)
 
 class PaymentRecord(models.Model):
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="payments")
