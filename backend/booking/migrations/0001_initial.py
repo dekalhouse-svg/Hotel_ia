@@ -52,7 +52,7 @@ class Migration(migrations.Migration):
                 ("available_units", models.PositiveSmallIntegerField()),
                 ("room_type", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="inventory", to="booking.roomtype")),
             ],
-            options={"indexes": [models.Index(fields=["room_type", "date"], name="booking_invent_room_ty_9e9b5f_idx")], "unique_together": {("room_type", "date")}},
+            options={"indexes": [models.Index(fields=["room_type", "date"], name="booking_inv_room_ty_c523a4_idx")], "unique_together": {("room_type", "date")}},
         ),
         migrations.CreateModel(
             name="Booking",
