@@ -29,5 +29,7 @@ services:
     buildCommand: npm install && npm run build
     staticPublishPath: dist
     envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
       - key: VITE_API_URL
         value: https://hotelconnect-ai-api.onrender.com/api
