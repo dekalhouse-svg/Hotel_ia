@@ -16,7 +16,6 @@ class Command(BaseCommand):
         owner.set_password("OwnerDemo2026!")
         owner.save()
         guest, _ = User.objects.get_or_create(username="demo_client", defaults={"email": "client@hotelconnect.local"})
-        guest.email = "dekalhouse@gmail.com"
         guest.set_password("ClientDemo2026!")
         guest.save()
         samples = [
