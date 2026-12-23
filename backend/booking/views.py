@@ -73,6 +73,7 @@ class CreateBooking(APIView):
         key = str(request.headers.get("Idempotency-Key") or request.data.get("request_key") or "").strip()
         if not key or len(key) > 80:
             return Response({"detail": "Clé de réservation manquante. Actualisez le formulaire puis réessayez."}, status=400)
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
         existing = Booking.objects.filter(guest=request.user, request_key=key).first()
         if existing:
             return Response(BookingSerializer(existing).data, status=200)
