@@ -1,11 +1,13 @@
+from datetime import timedelta
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
 from rest_framework import status
-from .models import Hotel, RoomType, Booking, BookingLine, PaymentRecord
+from .models import Hotel, RoomType, Booking, PaymentRecord, Inventory
 
 class AdminOverview(APIView):
     permission_classes = [IsAdminUser]
@@ -57,13 +59,28 @@ class AdminBookings(APIView):
             "rooms": ", ".join(f"{line.room_type.name} × {line.quantity}" for line in b.lines.all()),
             "created_at": b.created_at,
         } for b in rows])
+    @transaction.atomic
     def patch(self, request):
-        booking = Booking.objects.filter(pk=request.data.get("id")).first()
+        booking = Booking.objects.select_for_update().filter(pk=request.data.get("id")).first()
         if not booking:
             return Response({"detail": "Réservation introuvable."}, status=404)
         value = request.data.get("status")
         if value not in {"pending", "confirmed", "cancelled", "completed"}:
             return Response({"detail": "Statut invalide."}, status=400)
+        if booking.status == "cancelled" and value != "cancelled":
+            return Response({"detail": "Une réservation annulée ne peut pas être réactivée."}, status=400)
+        if booking.status == "completed" and value != "completed":
+            return Response({"detail": "Une réservation terminée ne peut plus être modifiée."}, status=400)
+        if value == "cancelled" and booking.status != "cancelled":
+            for line in booking.lines.select_related("room_type"):
+                for offset in range((booking.check_out - booking.check_in).days):
+                    day = booking.check_in + timedelta(days=offset)
+                    inventory, _ = Inventory.objects.select_for_update().get_or_create(
+                        room_type=line.room_type, date=day,
+                        defaults={"available_units": line.room_type.total_units}
+                    )
+                    inventory.available_units = min(line.room_type.total_units, inventory.available_units + line.quantity)
+                    inventory.save(update_fields=["available_units"])
         booking.status = value
         booking.save(update_fields=["status"])
         return Response({"id": booking.id, "status": booking.status})
