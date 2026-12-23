@@ -12,6 +12,16 @@ class BookingAdmin(admin.ModelAdmin):
     list_filter = ("status", "payment_status")
     inlines = [BookingLineInline]
 
+class PhysicalRoomInline(admin.TabularInline):
+    model = HotelRoom
+    extra = 1
+
+@admin.register(RoomType)
+class RoomTypeAdmin(admin.ModelAdmin):
+    list_display = ("name", "hotel", "capacity", "price_per_night", "total_units")
+    list_filter = ("hotel",)
+    inlines = [PhysicalRoomInline]
+
 class RoomInline(admin.TabularInline):
     model = RoomType
     extra = 0
