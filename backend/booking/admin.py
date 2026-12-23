@@ -35,3 +35,8 @@ class HotelAdmin(admin.ModelAdmin):
 
 admin.site.register(Booking, BookingAdmin)
 admin.site.register([Inventory, HotelRoom, PaymentRecord, Favorite, Review, Message, Notification])
+
+
+admin.site.site_header = "HotelConnect AI · Administration"
+admin.site.site_title = "HotelConnect AI"
+admin.site.index_title = "Espace de pilotage"
