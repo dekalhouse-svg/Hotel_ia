@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{{ title }} | HotelConnect AI{% endblock %}
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'booking/admin.css' %}">
+{% endblock %}
+{% block branding %}
+<div id="site-name" class="hc-brand">
+  <span class="hc-brand-mark">H</span>
+  <span><strong>HotelConnect <em>AI</em></strong><small>ESPACE D’ADMINISTRATION</small></span>
+</div>
+{% endblock %}
+{% block nav-global %}{% endblock %}
