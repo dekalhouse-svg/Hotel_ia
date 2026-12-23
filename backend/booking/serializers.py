@@ -26,7 +26,7 @@ class BookingSerializer(serializers.ModelSerializer):
     lines = BookingLineSerializer(many=True, read_only=True)
     class Meta:
         model = Booking
-        fields = ["id", "reference", "hotel", "hotel_name", "hotel_address", "hotel_contact_email", "check_in", "check_out", "guests", "status", "payment_status", "total_amount", "created_at", "lines"]
+        fields = ["id", "reference", "hotel", "hotel_name", "hotel_address", "hotel_contact_email", "hotel_contact_phone", "check_in", "check_out", "guests", "status", "payment_status", "total_amount", "created_at", "lines"]
 
 class ReviewSerializer(serializers.ModelSerializer):
     author = serializers.CharField(source="user.username", read_only=True)
