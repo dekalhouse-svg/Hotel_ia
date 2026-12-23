@@ -1,6 +1,17 @@
 from django.contrib import admin
 from .models import Hotel, RoomType, Inventory, Booking, BookingLine, PaymentRecord, Favorite, Review, Message, Notification
 
+class BookingLineInline(admin.TabularInline):
+    model = BookingLine
+    extra = 0
+    fields = ("room_type", "quantity", "unit_price", "nights", "room_number")
+
+class BookingAdmin(admin.ModelAdmin):
+    list_display = ("reference", "guest", "hotel", "check_in", "check_out", "status")
+    search_fields = ("reference", "guest__username", "hotel__name")
+    list_filter = ("status", "payment_status")
+    inlines = [BookingLineInline]
+
 class RoomInline(admin.TabularInline):
     model = RoomType
     extra = 0
@@ -12,4 +23,5 @@ class HotelAdmin(admin.ModelAdmin):
     search_fields = ("name", "city", "address")
     inlines = [RoomInline]
 
-admin.site.register([Inventory, Booking, BookingLine, PaymentRecord, Favorite, Review, Message, Notification])
+admin.site.register(Booking, BookingAdmin)
+admin.site.register([Inventory, PaymentRecord, Favorite, Review, Message, Notification])
