@@ -10,6 +10,8 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.authentication import BasicAuthentication
 from django.contrib.auth import get_user_model
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError
 from .models import Hotel, RoomType, Inventory, HotelRoom, Booking, BookingLine, Review, Favorite, PaymentRecord, Notification
 from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, PaymentSerializer
 
@@ -198,6 +200,25 @@ class GuidedAssistant(APIView):
         else:
             answer, step = "Je peux rechercher un hôtel par ville, présenter les établissements et expliquer comment réserver. Essayez : « Je cherche un hôtel à Cotonou ».", "help"
         return Response({"intent": step, "answer": answer, "fallback": True})
+
+class ProfileUpdate(APIView):
+    authentication_classes = [BasicAuthentication]
+    permission_classes = [IsAuthenticated]
+    def patch(self, request):
+        user = request.user
+        first_name = str(request.data.get("first_name", user.first_name)).strip()
+        last_name = str(request.data.get("last_name", user.last_name)).strip()
+        email = str(request.data.get("email", user.email)).strip().lower()
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response({"detail": "Veuillez saisir une adresse e-mail valide."}, status=400)
+        user.first_name = first_name[:150]
+        user.last_name = last_name[:150]
+        user.email = email
+        user.save(update_fields=["first_name", "last_name", "email"])
+        return Response({"user": {"username": user.username, "first_name": user.first_name, "last_name": user.last_name, "email": user.email}})
+
 
 class AuthCheck(APIView):
     authentication_classes = [BasicAuthentication]
