@@ -45,6 +45,7 @@ class Booking(models.Model):
     STATUS = [("pending", "En attente"), ("confirmed", "Confirmée"), ("cancelled", "Annulée"), ("completed", "Terminée")]
     PAYMENT = [("unpaid", "Non payé"), ("partial", "Partiel"), ("paid", "Payé")]
     reference = models.CharField(max_length=20, unique=True)
+    request_key = models.CharField(max_length=80, unique=True, null=True, blank=True)
     guest = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="bookings")
     hotel = models.ForeignKey(Hotel, on_delete=models.PROTECT, related_name="bookings")
     check_in = models.DateField()
