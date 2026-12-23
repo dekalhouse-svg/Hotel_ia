@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Hotel, RoomType, Inventory, Booking, BookingLine, PaymentRecord, Favorite, Review, Message, Notification
+from .models import Hotel, RoomType, Inventory, HotelRoom, Booking, BookingLine, PaymentRecord, Favorite, Review, Message, Notification
 
 class BookingLineInline(admin.TabularInline):
     model = BookingLine
@@ -24,4 +24,4 @@ class HotelAdmin(admin.ModelAdmin):
     inlines = [RoomInline]
 
 admin.site.register(Booking, BookingAdmin)
-admin.site.register([Inventory, PaymentRecord, Favorite, Review, Message, Notification])
+admin.site.register([Inventory, HotelRoom, PaymentRecord, Favorite, Review, Message, Notification])
