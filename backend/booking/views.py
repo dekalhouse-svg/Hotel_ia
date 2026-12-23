@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.authentication import BasicAuthentication
 from django.contrib.auth import get_user_model
-from .models import Hotel, RoomType, Inventory, Booking, BookingLine, Review, Favorite, PaymentRecord, Notification
+from .models import Hotel, RoomType, Inventory, HotelRoom, Booking, BookingLine, Review, Favorite, PaymentRecord, Notification
 from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, PaymentSerializer
 
 class HotelList(generics.ListAPIView):
@@ -65,15 +65,31 @@ class CreateBooking(APIView):
                 inv, _ = Inventory.objects.select_for_update().get_or_create(room_type=room, date=day, defaults={"available_units": room.total_units})
                 if inv.available_units < qty:
                     return Response({"detail": f"Disponibilité insuffisante pour {room.name} le {day}."}, status=409)
-            chosen.append((room, qty))
+            occupied_rooms = BookingLine.objects.filter(
+                room_unit__isnull=False,
+                booking__status__in=["pending", "confirmed"],
+                booking__check_in__lt=check_out,
+                booking__check_out__gt=check_in,
+            ).values_list("room_unit_id", flat=True)
+            physical_rooms = list(HotelRoom.objects.select_for_update().filter(
+                room_type=room, is_active=True
+            ).exclude(id__in=occupied_rooms).order_by("number")[:qty])
+            configured_rooms = HotelRoom.objects.filter(room_type=room, is_active=True).exists()
+            if configured_rooms and len(physical_rooms) < qty:
+                return Response({"detail": f"Il ne reste pas assez de chambres physiques de type {room.name} pour ces dates."}, status=409)
+            chosen.append((room, qty, physical_rooms))
             total += room.price_per_night * qty * nights
         booking = Booking.objects.create(reference="HC-" + token_hex(4).upper(), guest=request.user, hotel=hotel, check_in=check_in, check_out=check_out, guests=guests, total_amount=total)
-        for room, qty in chosen:
+        for room, qty, physical_rooms in chosen:
             for offset in range(nights):
                 inv = Inventory.objects.select_for_update().get(room_type=room, date=check_in + timedelta(days=offset))
                 inv.available_units -= qty
                 inv.save(update_fields=["available_units"])
-            BookingLine.objects.create(booking=booking, room_type=room, quantity=qty, unit_price=room.price_per_night, nights=nights)
+            if physical_rooms:
+                for physical_room in physical_rooms:
+                    BookingLine.objects.create(booking=booking, room_type=room, room_unit=physical_room, room_number=physical_room.number, quantity=1, unit_price=room.price_per_night, nights=nights)
+            else:
+                BookingLine.objects.create(booking=booking, room_type=room, quantity=qty, unit_price=room.price_per_night, nights=nights)
         Notification.objects.create(user=request.user, title="Réservation confirmée", body=f"Votre réservation {booking.reference} est enregistrée. Paiement sur place.")
         return Response(BookingSerializer(booking).data, status=201)
 
@@ -128,6 +144,15 @@ class FavoriteList(APIView):
             fav.delete()
             return Response({"saved": False})
         return Response({"saved": True}, status=201)
+
+class MyNotifications(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        items = Notification.objects.filter(user=request.user).order_by("-created_at")[:50]
+        return Response([{"id": n.id, "title": n.title, "body": n.body, "read": n.read, "created_at": n.created_at} for n in items])
+    def post(self, request):
+        Notification.objects.filter(user=request.user, read=False).update(read=True)
+        return Response({"detail": "Notifications marquées comme lues."})
 
 class MyPayments(APIView):
     permission_classes = [IsAuthenticated]
