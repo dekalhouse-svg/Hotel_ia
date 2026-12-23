@@ -3,6 +3,7 @@ from secrets import token_hex
 from django.db import transaction
 from django.db.models import Q
 from django.utils.dateparse import parse_date
+from django.utils import timezone
 from rest_framework import generics
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -46,8 +47,8 @@ class CreateBooking(APIView):
         check_out = parse_date(request.data.get("check_out", ""))
         guests = int(request.data.get("guests", 1))
         items = request.data.get("rooms", [])
-        if not check_in or not check_out or check_out <= check_in or not items:
-            return Response({"detail": "Dates ou chambres invalides."}, status=400)
+        if not check_in or not check_out or check_in < timezone.localdate() or check_out <= check_in or not items:
+            return Response({"detail": "Dates invalides ou déjà passées, ou aucune chambre sélectionnée."}, status=400)
         if (check_out - check_in).days > 30:
             return Response({"detail": "La durée maximale de démonstration est de 30 nuits."}, status=400)
         hotel = Hotel.objects.filter(id=hotel_id, status="approved").first()
