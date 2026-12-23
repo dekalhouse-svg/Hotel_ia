@@ -8,6 +8,7 @@ class Hotel(models.Model):
     slug = models.SlugField(unique=True)
     city = models.CharField(max_length=100)
     address = models.CharField(max_length=255)
+    contact_phone = models.CharField(max_length=30, blank=True)
     description = models.TextField()
     image_url = models.URLField(blank=True)
     price_from = models.PositiveIntegerField(default=0)
