@@ -1,0 +1,16 @@
+from django.urls import path
+from .views import HotelList, HotelDetail, BookingList, CreateBooking, CancelBooking, ReviewList, FavoriteList, MyPayments, Dashboard, GuidedAssistant, AuthCheck
+
+urlpatterns = [
+    path("auth/check/", AuthCheck.as_view()),
+    path("hotels/", HotelList.as_view()),
+    path("hotels/<slug:slug>/", HotelDetail.as_view()),
+    path("hotels/<int:hotel_id>/reviews/", ReviewList.as_view()),
+    path("bookings/", BookingList.as_view()),
+    path("bookings/create/", CreateBooking.as_view()),
+    path("bookings/<int:pk>/cancel/", CancelBooking.as_view()),
+    path("favorites/", FavoriteList.as_view()),
+    path("owner/bookings/<int:booking_id>/payments/", MyPayments.as_view()),
+    path("dashboard/", Dashboard.as_view()),
+    path("assistant/", GuidedAssistant.as_view()),
+]
