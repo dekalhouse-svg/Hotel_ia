@@ -16,7 +16,7 @@ class BookingLineSerializer(serializers.ModelSerializer):
     room_name = serializers.CharField(source="room_type.name", read_only=True)
     class Meta:
         model = BookingLine
-        fields = ["id", "room_type", "room_name", "quantity", "unit_price", "nights"]
+        fields = ["id", "room_type", "room_name", "room_number", "quantity", "unit_price", "nights"]
 
 class BookingSerializer(serializers.ModelSerializer):
     hotel_name = serializers.CharField(source="hotel.name", read_only=True)
