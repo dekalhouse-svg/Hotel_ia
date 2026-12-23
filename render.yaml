@@ -24,7 +24,6 @@ services:
   - type: web
     name: hotelconnect-ai-web
     runtime: static
-    region: ohio
     rootDir: frontend
     buildCommand: npm install && npm run build
     staticPublishPath: dist
