@@ -1,5 +1,6 @@
 from django.urls import path
 from .views import HotelList, HotelDetail, BookingList, CreateBooking, CancelBooking, ReviewList, FavoriteList, MyPayments, Dashboard, GuidedAssistant, AuthCheck, MyNotifications
+from .admin_api import AdminOverview, AdminHotels, AdminBookings, AdminUsers, AdminRooms
 
 urlpatterns = [
     path("auth/check/", AuthCheck.as_view()),
@@ -14,4 +15,9 @@ urlpatterns = [
     path("owner/bookings/<int:booking_id>/payments/", MyPayments.as_view()),
     path("dashboard/", Dashboard.as_view()),
     path("assistant/", GuidedAssistant.as_view()),
+    path("admin/overview/", AdminOverview.as_view()),
+    path("admin/hotels/", AdminHotels.as_view()),
+    path("admin/bookings/", AdminBookings.as_view()),
+    path("admin/users/", AdminUsers.as_view()),
+    path("admin/rooms/", AdminRooms.as_view()),
 ]
