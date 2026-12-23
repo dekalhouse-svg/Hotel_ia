@@ -177,4 +177,4 @@ class AuthCheck(APIView):
     authentication_classes = [BasicAuthentication]
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        return Response({"authenticated": True, "username": request.user.username, "is_staff": request.user.is_staff})
+        return Response({"authenticated": True, "username": request.user.username, "is_staff": request.user.is_staff, "user": {"username": request.user.username, "first_name": request.user.first_name, "last_name": request.user.last_name, "email": request.user.email}})
