@@ -40,59 +40,89 @@ class BookingList(generics.ListAPIView):
     def get_queryset(self):
         return Booking.objects.filter(guest=self.request.user).prefetch_related("lines", "lines__room_type")
 
+class RoomAvailability(APIView):
+    permission_classes = [AllowAny]
+    def get(self, request):
+        room_id = request.query_params.get("room_type_id")
+        check_in = parse_date(request.query_params.get("check_in", ""))
+        check_out = parse_date(request.query_params.get("check_out", ""))
+        room = RoomType.objects.select_related("hotel").filter(pk=room_id, hotel__status="approved").first()
+        if not room or not check_in or not check_out or check_in < timezone.localdate() or check_out <= check_in:
+            return Response({"detail": "Choisissez un type de chambre et des dates valides."}, status=400)
+        occupied = BookingLine.objects.filter(
+            room_unit__isnull=False, room_type=room,
+            booking__status__in=["pending", "confirmed"],
+            booking__check_in__lt=check_out, booking__check_out__gt=check_in
+        ).values_list("room_unit_id", flat=True)
+        physical = list(HotelRoom.objects.filter(room_type=room, is_active=True).exclude(id__in=occupied).order_by("number").values("id", "number"))
+        configured = HotelRoom.objects.filter(room_type=room, is_active=True).exists()
+        inventory = []
+        for offset in range((check_out-check_in).days):
+            day = check_in + timedelta(days=offset)
+            row = Inventory.objects.filter(room_type=room, date=day).first()
+            inventory.append(row.available_units if row else room.total_units)
+        available = min(inventory) if inventory else 0
+        if configured:
+            available = min(available, len(physical))
+        return Response({"room_type_id": room.id, "available": max(0, available), "available_rooms": physical if configured else [], "physical_rooms_configured": configured})
+
 class CreateBooking(APIView):
     permission_classes = [IsAuthenticated]
     @transaction.atomic
     def post(self, request):
+        key = str(request.headers.get("Idempotency-Key") or request.data.get("request_key") or "").strip()
+        if not key or len(key) > 80:
+            return Response({"detail": "Clé de réservation manquante. Actualisez le formulaire puis réessayez."}, status=400)
+        existing = Booking.objects.filter(guest=request.user, request_key=key).first()
+        if existing:
+            return Response(BookingSerializer(existing).data, status=200)
         hotel_id = request.data.get("hotel_id")
         check_in = parse_date(request.data.get("check_in", ""))
         check_out = parse_date(request.data.get("check_out", ""))
-        guests = int(request.data.get("guests", 1))
+        try:
+            guests = int(request.data.get("guests", 1))
+        except (TypeError, ValueError):
+            return Response({"detail": "Nombre de voyageurs invalide."}, status=400)
         items = request.data.get("rooms", [])
-        if not check_in or not check_out or check_in < timezone.localdate() or check_out <= check_in or not items:
+        if not check_in or not check_out or check_in < timezone.localdate() or check_out <= check_in or not items or guests < 1:
             return Response({"detail": "Dates invalides ou déjà passées, ou aucune chambre sélectionnée."}, status=400)
-        if (check_out - check_in).days > 30:
-            return Response({"detail": "La durée maximale de démonstration est de 30 nuits."}, status=400)
-        hotel = Hotel.objects.filter(id=hotel_id, status="approved").first()
+        if (check_out-check_in).days > 30:
+            return Response({"detail": "La durée maximale est de 30 nuits."}, status=400)
+        hotel = Hotel.objects.select_for_update().filter(id=hotel_id, status="approved").first()
         if not hotel:
             return Response({"detail": "Hôtel introuvable."}, status=404)
-        nights = (check_out - check_in).days
-        chosen, total = [], 0
-        for item in items:
-            room = RoomType.objects.select_for_update().filter(id=item.get("room_type_id"), hotel=hotel).first()
-            qty = int(item.get("quantity", 1))
-            if not room or qty < 1 or guests > room.capacity * qty:
-                return Response({"detail": "Type de chambre ou capacité invalide."}, status=400)
-            for offset in range(nights):
-                day = check_in + timedelta(days=offset)
-                inv, _ = Inventory.objects.select_for_update().get_or_create(room_type=room, date=day, defaults={"available_units": room.total_units})
-                if inv.available_units < qty:
-                    return Response({"detail": f"Disponibilité insuffisante pour {room.name} le {day}."}, status=409)
-            occupied_rooms = BookingLine.objects.filter(
-                room_unit__isnull=False,
-                booking__status__in=["pending", "confirmed"],
-                booking__check_in__lt=check_out,
-                booking__check_out__gt=check_in,
-            ).values_list("room_unit_id", flat=True)
-            physical_rooms = list(HotelRoom.objects.select_for_update().filter(
-                room_type=room, is_active=True
-            ).exclude(id__in=occupied_rooms).order_by("number")[:qty])
-            configured_rooms = HotelRoom.objects.filter(room_type=room, is_active=True).exists()
-            if configured_rooms and len(physical_rooms) < qty:
-                return Response({"detail": f"Il ne reste pas assez de chambres physiques de type {room.name} pour ces dates."}, status=409)
-            chosen.append((room, qty, physical_rooms))
-            total += room.price_per_night * qty * nights
-        booking = Booking.objects.create(reference="HC-" + token_hex(4).upper(), guest=request.user, hotel=hotel, check_in=check_in, check_out=check_out, guests=guests, total_amount=total)
-        for room, qty, physical_rooms in chosen:
-            for offset in range(nights):
-                inv = Inventory.objects.select_for_update().get(room_type=room, date=check_in + timedelta(days=offset))
-                inv.available_units -= qty
-                inv.save(update_fields=["available_units"])
-            if physical_rooms:
-                for physical_room in physical_rooms:
-                    BookingLine.objects.create(booking=booking, room_type=room, room_unit=physical_room, room_number=physical_room.number, quantity=1, unit_price=room.price_per_night, nights=nights)
-            else:
-                BookingLine.objects.create(booking=booking, room_type=room, quantity=qty, unit_price=room.price_per_night, nights=nights)
+        if len(items) != 1:
+            return Response({"detail": "Choisissez une seule chambre par réservation."}, status=400)
+        item = items[0]
+        room = RoomType.objects.select_for_update().filter(id=item.get("room_type_id"), hotel=hotel).first()
+        if not room or guests > room.capacity:
+            return Response({"detail": "Type de chambre ou capacité invalide."}, status=400)
+        room_unit_id = item.get("room_unit_id")
+        nights = (check_out-check_in).days
+        for offset in range(nights):
+            day = check_in + timedelta(days=offset)
+            inv, _ = Inventory.objects.select_for_update().get_or_create(room_type=room, date=day, defaults={"available_units": room.total_units})
+            if inv.available_units < 1:
+                return Response({"detail": "Hôtel plein pour ces dates, essayez un autre hôtel."}, status=409)
+        physical_exists = HotelRoom.objects.filter(room_type=room, is_active=True).exists()
+        physical_room = None
+        if physical_exists:
+            if not room_unit_id:
+                return Response({"detail": "Sélectionnez un numéro de chambre disponible."}, status=400)
+            physical_room = HotelRoom.objects.select_for_update().filter(pk=room_unit_id, room_type=room, is_active=True).first()
+            if not physical_room:
+                return Response({"detail": "Cette chambre n'est plus disponible. Choisissez-en une autre."}, status=409)
+            conflict = BookingLine.objects.filter(room_unit=physical_room, booking__status__in=["pending", "confirmed"], booking__check_in__lt=check_out, booking__check_out__gt=check_in).exists()
+            if conflict:
+                return Response({"detail": "Cette chambre vient d'être réservée. Choisissez-en une autre."}, status=409)
+        elif room_unit_id:
+            return Response({"detail": "Ce numéro de chambre n'est pas valide."}, status=400)
+        booking = Booking.objects.create(reference="HC-"+token_hex(4).upper(), request_key=key, guest=request.user, hotel=hotel, check_in=check_in, check_out=check_out, guests=guests, total_amount=room.price_per_night*nights)
+        for offset in range(nights):
+            inv = Inventory.objects.select_for_update().get(room_type=room, date=check_in+timedelta(days=offset))
+            inv.available_units -= 1
+            inv.save(update_fields=["available_units"])
+        BookingLine.objects.create(booking=booking, room_type=room, room_unit=physical_room, room_number=physical_room.number if physical_room else "", quantity=1, unit_price=room.price_per_night, nights=nights)
         Notification.objects.create(user=request.user, title="Réservation confirmée", body=f"Votre réservation {booking.reference} est enregistrée. Paiement sur place.")
         return Response(BookingSerializer(booking).data, status=201)
 
