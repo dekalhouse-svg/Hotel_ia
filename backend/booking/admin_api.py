@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Sum
@@ -34,7 +35,8 @@ class AdminHotels(AdminAPIView):
         return Response([{"id": h.id, "name": h.name, "slug": h.slug, "city": h.city, "address": h.address,
             "description": h.description, "image_url": h.image_url, "contact_phone": h.contact_phone,
             "status": h.status, "owner": h.owner.username if h.owner else "—", "rooms": h.rooms.count(),
-            "price_from": h.price_from, "amenities": h.amenities, "created_at": h.created_at} for h in rows])
+            "price_from": h.price_from, "latitude": h.latitude, "longitude": h.longitude,
+            "amenities": h.amenities, "created_at": h.created_at} for h in rows])
     def _save(self, request, hotel=None):
         data = request.data
         created = hotel is None
@@ -54,6 +56,15 @@ class AdminHotels(AdminAPIView):
             "image_url": str(data.get("image_url", hotel.image_url if hotel else "")).strip(),
             "contact_phone": str(data.get("contact_phone", hotel.contact_phone if hotel else "")).strip(),
         }
+        try:
+            for coordinate, minimum, maximum in (("latitude", Decimal("-90"), Decimal("90")), ("longitude", Decimal("-180"), Decimal("180"))):
+                raw_value = data.get(coordinate, getattr(hotel, coordinate, None) if hotel else None)
+                value = None if raw_value is None or str(raw_value).strip() == "" else Decimal(str(raw_value))
+                if value is not None and not minimum <= value <= maximum:
+                    raise ValueError()
+                fields[coordinate] = value
+        except (InvalidOperation, TypeError, ValueError):
+            return Response({"detail": "Coordonnées géographiques invalides."}, status=400)
         try: fields["price_from"] = max(0, int(data.get("price_from", hotel.price_from if hotel else 0)))
         except (TypeError, ValueError): return Response({"detail": "Tarif invalide."}, status=400)
         fields["amenities"] = data.get("amenities", hotel.amenities if hotel else [])

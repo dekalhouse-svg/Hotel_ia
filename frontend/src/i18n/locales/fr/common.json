@@ -1,0 +1,6 @@
+{
+  "language": { "label": "Langue de l’interface", "french": "Français", "english": "English" },
+  "actions": { "close": "Fermer", "cancel": "Annuler", "save": "Enregistrer", "edit": "Modifier", "search": "Rechercher", "refresh": "Actualiser", "logout": "Se déconnecter", "loading": "Chargement…", "unknown": "Non renseigné" },
+  "currency": { "code": "FCFA" },
+  "theme": { "switchToDark": "Activer le mode sombre", "switchToLight": "Activer le mode clair" }
+}

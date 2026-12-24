@@ -1,0 +1,6 @@
+{
+  "language": { "label": "Interface language", "french": "Français", "english": "English" },
+  "actions": { "close": "Close", "cancel": "Cancel", "save": "Save", "edit": "Edit", "search": "Search", "refresh": "Refresh", "logout": "Sign out", "loading": "Loading…", "unknown": "Not provided" },
+  "currency": { "code": "FCFA" },
+  "theme": { "switchToDark": "Switch to dark mode", "switchToLight": "Switch to light mode" }
+}

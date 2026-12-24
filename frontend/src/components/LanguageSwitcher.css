@@ -1,0 +1,66 @@
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #526672;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.language-switcher-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.language-switcher select {
+  min-height: 38px;
+  padding: 8px 25px 8px 10px;
+  border: 1px solid #dce6e9;
+  border-radius: 7px;
+  background: #fff;
+  color: #173347;
+  font: inherit;
+  cursor: pointer;
+}
+
+.language-switcher select:focus-visible {
+  outline: 3px solid #168f8155;
+  outline-offset: 2px;
+}
+
+.hc-login-card > .language-switcher {
+  float: right;
+  margin: 0 0 8px 8px;
+}
+
+.hc-topbar .language-switcher select {
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 10px;
+}
+
+@media (max-width: 650px) {
+  .topbar .header-actions {
+    gap: 7px;
+  }
+
+  .topbar .language-switcher select {
+    min-height: 40px;
+    padding-inline: 8px 22px;
+    font-size: 11px;
+  }
+
+  .hc-topbar .hc-top-actions {
+    gap: 8px;
+  }
+}
