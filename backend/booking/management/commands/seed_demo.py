@@ -1,4 +1,5 @@
-from django.core.management.base import BaseCommand
+import os
+from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth import get_user_model
 from booking.models import Hotel, RoomType, Inventory
 from datetime import date, timedelta
@@ -7,11 +8,27 @@ class Command(BaseCommand):
     help = "Crée des données de démonstration HotelConnect AI"
     def handle(self, *args, **kwargs):
         User = get_user_model()
-        admin, _ = User.objects.get_or_create(username="admin", defaults={"email": "admin@hotelconnect.local", "is_staff": True, "is_superuser": True})
-        admin.is_staff = True
-        admin.is_superuser = True
-        admin.set_password("HotelConnectDemo2026!")
-        admin.save()
+        admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+        admin_password = os.getenv("ADMIN_PASSWORD", "")
+        if admin_email and admin_password:
+            from django.core.validators import validate_email
+            validate_email(admin_email)
+            admin = User.objects.filter(email__iexact=admin_email).first()
+            if admin is None:
+                username = admin_email[:150]
+                if User.objects.filter(username=username).exists():
+                    raise CommandError("Le nom d'utilisateur interne du compte ADMIN_EMAIL est déjà utilisé.")
+                admin = User.objects.create_user(username=username, email=admin_email, password=admin_password)
+            else:
+                admin.email = admin_email
+                admin.set_password(admin_password)
+            admin.is_staff = True
+            admin.is_superuser = True
+            admin.is_active = True
+            admin.save()
+            self.stdout.write(self.style.SUCCESS("Compte administrateur Render configuré."))
+        else:
+            self.stdout.write(self.style.WARNING("ADMIN_EMAIL ou ADMIN_PASSWORD absent : aucun compte administrateur n'a été créé ou modifié."))
         owner, _ = User.objects.get_or_create(username="demo_owner", defaults={"email": "dekalhouse@gmail.com"})
         owner.email = "dekalhouse@gmail.com"
         owner.set_password("OwnerDemo2026!")
@@ -31,4 +48,4 @@ class Command(BaseCommand):
                 for n in range(90):
                     d = date.today() + timedelta(days=n)
                     Inventory.objects.get_or_create(room_type=room, date=d, defaults={"available_units": units})
-        self.stdout.write(self.style.SUCCESS("Données de démonstration créées. Admin: admin / HotelConnectDemo2026! ; Client: demo_client / ClientDemo2026! ; Hôtelier: demo_owner / OwnerDemo2026!"))
+        self.stdout.write(self.style.SUCCESS("Données de démonstration créées."))
