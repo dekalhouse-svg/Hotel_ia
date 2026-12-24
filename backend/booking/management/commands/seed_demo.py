@@ -29,8 +29,8 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("Compte administrateur Render configuré."))
         else:
             self.stdout.write(self.style.WARNING("ADMIN_EMAIL ou ADMIN_PASSWORD absent : aucun compte administrateur n'a été créé ou modifié."))
-        owner, _ = User.objects.get_or_create(username="demo_owner", defaults={"email": "dekalhouse@gmail.com"})
-        owner.email = "dekalhouse@gmail.com"
+        owner, _ = User.objects.get_or_create(username="demo_owner", defaults={"email": "demo_owner@hotelconnect.local"})
+        owner.email = "demo_owner@hotelconnect.local"
         owner.set_password("OwnerDemo2026!")
         owner.save()
         guest, _ = User.objects.get_or_create(username="demo_client", defaults={"email": "client@hotelconnect.local"})
