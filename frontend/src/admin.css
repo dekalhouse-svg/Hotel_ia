@@ -20,3 +20,10 @@
  .hc-footer{padding-bottom:28px}
  .hc-toast{left:14px;right:14px;bottom:18px;justify-content:space-between}
 }
+
+/* Keep the administration footer independent from the public-site footer rules */
+.hc-admin .hc-footer{display:flex;grid-template-columns:none;background:transparent!important;color:#82939d;padding:22px 3px 10px;border-top:1px solid #e4eaee;margin-top:22px;font-size:10px}
+.hc-admin .hc-footer span{color:#99a7ae}
+@media(max-width:700px){.hc-admin .hc-footer{display:flex!important;flex-direction:column;gap:5px;padding:18px 2px 26px}.hc-admin .hc-footer span{font-size:9px}}
+.auth-switch{display:block;text-align:center;margin:16px 0 0!important;font-size:12px!important}
+.auth-switch button{border:0;background:none;color:var(--teal);font-weight:800;padding:0}
