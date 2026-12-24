@@ -33,6 +33,7 @@ class AdminHotels(APIView):
             "price_from": h.price_from, "amenities": h.amenities, "created_at": h.created_at} for h in rows])
     def _save(self, request, hotel=None):
         data = request.data
+        created = hotel is None
         required = ["name", "city", "address", "description"]
         if any(not str(data.get(k, getattr(hotel, k, "") if hotel else "")).strip() for k in required):
             return Response({"detail": "Nom, ville, adresse et description sont obligatoires."}, status=400)
@@ -60,7 +61,7 @@ class AdminHotels(APIView):
             fields["status"] = data.get("status", "approved")
             if fields["status"] not in {"pending", "approved", "suspended"}: return Response({"detail": "Statut invalide."}, status=400)
             hotel = Hotel.objects.create(**fields)
-        return Response({"id": hotel.id, "name": hotel.name, "slug": hotel.slug}, status=200 if hotel else 201)
+        return Response({"id": hotel.id, "name": hotel.name, "slug": hotel.slug}, status=201 if created else 200)
     def post(self, request): return self._save(request)
     def patch(self, request):
         hotel = Hotel.objects.filter(pk=request.data.get("id")).first()
