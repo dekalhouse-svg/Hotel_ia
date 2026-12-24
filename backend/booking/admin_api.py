@@ -7,9 +7,13 @@ from django.utils.text import slugify
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
+from .views import EmailBasicAuthentication
 from .models import Hotel, RoomType, HotelRoom, Booking, PaymentRecord, Inventory
 
-class AdminOverview(APIView):
+class AdminAPIView(APIView):
+    authentication_classes = [EmailBasicAuthentication]
+
+class AdminOverview(AdminAPIView):
     permission_classes = [IsAdminUser]
     def get(self, request):
         today = timezone.localdate()
@@ -23,7 +27,7 @@ class AdminOverview(APIView):
                 "id", "reference", "guest__username", "hotel__name", "check_in", "check_out", "status", "payment_status", "total_amount", "created_at")[:8]),
         })
 
-class AdminHotels(APIView):
+class AdminHotels(AdminAPIView):
     permission_classes = [IsAdminUser]
     def get(self, request):
         rows = Hotel.objects.select_related("owner").order_by("-created_at")
@@ -73,7 +77,7 @@ class AdminHotels(APIView):
             return Response({"id": hotel.id, "status": hotel.status})
         return self._save(request, hotel)
 
-class AdminBookings(APIView):
+class AdminBookings(AdminAPIView):
     permission_classes = [IsAdminUser]
     def get(self, request):
         rows = Booking.objects.select_related("guest", "hotel").prefetch_related("lines").order_by("-created_at")
@@ -100,7 +104,7 @@ class AdminBookings(APIView):
         booking.status = value; booking.save(update_fields=["status"])
         return Response({"id": booking.id, "status": booking.status})
 
-class AdminUsers(APIView):
+class AdminUsers(AdminAPIView):
     permission_classes = [IsAdminUser]
     def get(self, request):
         User = get_user_model()
@@ -120,7 +124,7 @@ class AdminUsers(APIView):
         user.save(update_fields=["is_active"])
         return Response({"id": user.id, "is_active": user.is_active})
 
-class AdminRooms(APIView):
+class AdminRooms(AdminAPIView):
     permission_classes = [IsAdminUser]
     def get(self, request):
         return Response([{"id": r.id, "hotel_id": r.hotel_id, "hotel": r.hotel.name, "city": r.hotel.city,
