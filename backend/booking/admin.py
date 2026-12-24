@@ -39,4 +39,4 @@ admin.site.register([Inventory, HotelRoom, PaymentRecord, Favorite, Review, Mess
 
 admin.site.site_header = "HotelConnect AI · Administration"
 admin.site.site_title = "HotelConnect AI"
-admin.site.index_title = "Espace de pilotage"
+admin.site.index_title = "HotelConnect IA"
