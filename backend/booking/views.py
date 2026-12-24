@@ -18,8 +18,8 @@ from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, P
 class EmailBasicAuthentication(BasicAuthentication):
     def authenticate_credentials(self, userid, password, request=None):
         User = get_user_model()
-        identifier = userid.decode("utf-8") if isinstance(userid, bytes) else str(userid)
-        user = User.objects.filter(email__iexact=identifier).first()
+        identifier = (userid.decode("utf-8") if isinstance(userid, bytes) else str(userid)).strip()
+        user = User.objects.filter(email__iexact=identifier).order_by("-is_superuser", "-is_staff").first()
         if user is None:
             from rest_framework.exceptions import AuthenticationFailed
             raise AuthenticationFailed("Identifiants incorrects.")
