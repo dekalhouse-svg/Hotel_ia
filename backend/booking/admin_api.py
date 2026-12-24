@@ -107,6 +107,18 @@ class AdminUsers(APIView):
         return Response([{"id": u.id, "username": u.username, "first_name": u.first_name, "last_name": u.last_name,
             "email": u.email, "is_staff": u.is_staff, "is_active": u.is_active, "date_joined": u.date_joined,
             "bookings": u.bookings.count() if hasattr(u, "bookings") else 0} for u in User.objects.order_by("-date_joined")])
+    def patch(self, request):
+        User = get_user_model()
+        user = User.objects.filter(pk=request.data.get("id")).first()
+        if not user:
+            return Response({"detail": "Utilisateur introuvable."}, status=404)
+        if user.is_superuser:
+            return Response({"detail": "Le compte super-administrateur ne peut pas être modifié ici."}, status=403)
+        if "is_active" not in request.data or not isinstance(request.data.get("is_active"), bool):
+            return Response({"detail": "État du compte invalide."}, status=400)
+        user.is_active = request.data["is_active"]
+        user.save(update_fields=["is_active"])
+        return Response({"id": user.id, "is_active": user.is_active})
 
 class AdminRooms(APIView):
     permission_classes = [IsAdminUser]
