@@ -251,6 +251,33 @@ class ProfileUpdate(APIView):
         return Response({"user": {"username": user.username, "first_name": user.first_name, "last_name": user.last_name, "email": user.email}})
 
 
+
+class RegisterAccount(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    def post(self, request):
+        User = get_user_model()
+        username = str(request.data.get("username", "")).strip()
+        email = str(request.data.get("email", "")).strip().lower()
+        password = str(request.data.get("password", ""))
+        first_name = str(request.data.get("first_name", "")).strip()
+        last_name = str(request.data.get("last_name", "")).strip()
+        if len(username) < 3 or len(username) > 150:
+            return Response({"detail": "Le nom d'utilisateur doit contenir entre 3 et 150 caractères."}, status=400)
+        if len(password) < 8:
+            return Response({"detail": "Le mot de passe doit contenir au moins 8 caractères."}, status=400)
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response({"detail": "Veuillez saisir une adresse e-mail valide."}, status=400)
+        if User.objects.filter(username__iexact=username).exists():
+            return Response({"detail": "Ce nom d'utilisateur est déjà utilisé."}, status=409)
+        if User.objects.filter(email__iexact=email).exists():
+            return Response({"detail": "Cette adresse e-mail est déjà associée à un compte."}, status=409)
+        user = User.objects.create_user(username=username, email=email, password=password,
+                                        first_name=first_name[:150], last_name=last_name[:150])
+        return Response({"created": True, "username": user.username}, status=201)
+
 class AuthCheck(APIView):
     authentication_classes = [BasicAuthentication]
     permission_classes = [IsAuthenticated]
