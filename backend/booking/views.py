@@ -15,6 +15,16 @@ from django.core.exceptions import ValidationError
 from .models import Hotel, RoomType, Inventory, HotelRoom, Booking, BookingLine, Review, Favorite, PaymentRecord, Notification
 from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, PaymentSerializer
 
+class EmailBasicAuthentication(BasicAuthentication):
+    def authenticate_credentials(self, userid, password, request=None):
+        User = get_user_model()
+        identifier = userid.decode("utf-8") if isinstance(userid, bytes) else str(userid)
+        user = User.objects.filter(email__iexact=identifier).first()
+        if user is None:
+            from rest_framework.exceptions import AuthenticationFailed
+            raise AuthenticationFailed("Identifiants incorrects.")
+        return super().authenticate_credentials(user.get_username().encode("utf-8"), password, request)
+
 class HotelList(generics.ListAPIView):
     serializer_class = HotelSerializer
     permission_classes = [AllowAny]
@@ -233,7 +243,7 @@ class GuidedAssistant(APIView):
         return Response({"intent": step, "answer": answer, "fallback": True})
 
 class ProfileUpdate(APIView):
-    authentication_classes = [BasicAuthentication]
+    authentication_classes = [EmailBasicAuthentication]
     permission_classes = [IsAuthenticated]
     def patch(self, request):
         user = request.user
@@ -246,6 +256,8 @@ class ProfileUpdate(APIView):
             return Response({"detail": "Veuillez saisir une adresse e-mail valide."}, status=400)
         user.first_name = first_name[:150]
         user.last_name = last_name[:150]
+        if get_user_model().objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+            return Response({"detail": "Cette adresse e-mail est déjà associée à un compte."}, status=409)
         user.email = email
         user.save(update_fields=["first_name", "last_name", "email"])
         return Response({"user": {"username": user.username, "first_name": user.first_name, "last_name": user.last_name, "email": user.email}})
@@ -257,29 +269,25 @@ class RegisterAccount(APIView):
     authentication_classes = []
     def post(self, request):
         User = get_user_model()
-        username = str(request.data.get("username", "")).strip()
         email = str(request.data.get("email", "")).strip().lower()
         password = str(request.data.get("password", ""))
         first_name = str(request.data.get("first_name", "")).strip()
         last_name = str(request.data.get("last_name", "")).strip()
-        if len(username) < 3 or len(username) > 150:
-            return Response({"detail": "Le nom d'utilisateur doit contenir entre 3 et 150 caractères."}, status=400)
         if len(password) < 8:
             return Response({"detail": "Le mot de passe doit contenir au moins 8 caractères."}, status=400)
         try:
             validate_email(email)
         except ValidationError:
             return Response({"detail": "Veuillez saisir une adresse e-mail valide."}, status=400)
-        if User.objects.filter(username__iexact=username).exists():
-            return Response({"detail": "Ce nom d'utilisateur est déjà utilisé."}, status=409)
         if User.objects.filter(email__iexact=email).exists():
             return Response({"detail": "Cette adresse e-mail est déjà associée à un compte."}, status=409)
-        user = User.objects.create_user(username=username, email=email, password=password,
+        internal_username = email if len(email) <= 150 else email[:130] + token_hex(8)
+        user = User.objects.create_user(username=internal_username, email=email, password=password,
                                         first_name=first_name[:150], last_name=last_name[:150])
-        return Response({"created": True, "username": user.username}, status=201)
+        return Response({"created": True, "email": user.email}, status=201)
 
 class AuthCheck(APIView):
-    authentication_classes = [BasicAuthentication]
+    authentication_classes = [EmailBasicAuthentication]
     permission_classes = [IsAuthenticated]
     def post(self, request):
         return Response({"authenticated": True, "username": request.user.username, "is_staff": request.user.is_staff, "user": {"username": request.user.username, "first_name": request.user.first_name, "last_name": request.user.last_name, "email": request.user.email}})
