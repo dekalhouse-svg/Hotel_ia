@@ -44,3 +44,5 @@
 .hc-editor-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:10px;border-top:1px solid #edf1f3}
 .hc-editor-actions .hc-primary{margin:0;padding:11px 16px}
 @media(max-width:700px){.hc-editor-backdrop{padding:10px;align-items:end}.hc-editor{max-height:94vh;padding:18px;border-radius:16px 16px 10px 10px}.hc-editor-grid{grid-template-columns:1fr}.hc-row-actions{align-items:flex-start;flex-direction:column}}
+
+.hc-password-field{position:relative;display:flex;align-items:center;width:100%}.hc-password-field input{padding-right:46px!important}.hc-password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#71838c;display:grid;place-items:center;padding:0;cursor:pointer}.hc-password-toggle:focus-visible{outline:2px solid #087e78;border-radius:6px}
