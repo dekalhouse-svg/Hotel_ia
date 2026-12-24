@@ -23,7 +23,7 @@ class EmailBasicAuthentication(BasicAuthentication):
         if user is None:
             from rest_framework.exceptions import AuthenticationFailed
             raise AuthenticationFailed("Identifiants incorrects.")
-        return super().authenticate_credentials(user.get_username().encode("utf-8"), password, request)
+        return super().authenticate_credentials(user.get_username(), password, request)
 
 class HotelList(generics.ListAPIView):
     serializer_class = HotelSerializer
