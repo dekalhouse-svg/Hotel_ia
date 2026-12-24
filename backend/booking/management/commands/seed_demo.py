@@ -25,6 +25,11 @@ class Command(BaseCommand):
             admin.is_staff = True
             admin.is_superuser = True
             admin.is_active = True
+            # The demo guest uses the reserved username "demo_client".
+            # If an older deployment accidentally assigned that username to
+            # the configured admin, free it before seeding the demo account.
+            if admin.username == "demo_client":
+                admin.username = f"hotelconnect_admin_{admin.pk}"
             admin.save()
             self.stdout.write(self.style.SUCCESS("Compte administrateur Render configuré."))
         else:
