@@ -20,17 +20,17 @@ function renderAssistantInline(text:string){
   if(part.startsWith('**')&&part.endsWith('**')&&part.length>4)return <strong key={index}>{part.slice(2,-2)}</strong>
   if(part.startsWith('*')&&part.endsWith('*')&&part.length>2)return <em key={index}>{part.slice(1,-1)}</em>
   if(part.startsWith(tick)&&part.endsWith(tick)&&part.length>2)return <code key={index}>{part.slice(1,-1)}</code>
-  return part.replace(/\\*\\*/g,'').replace(new RegExp(tick,'g'),'')
+  return part.split('**').join('').split(tick).join('')
  })
 }
 function AssistantMessage({text}:{text:string}){
- const normalized=text.replace(/\\r/g,'').replace(/[ \\t]+\\n/g,'\\n')
- const lines=normalized.split('\\n')
+ const normalized=text.replace(/\r/g,'').replace(/[ \t]+\n/g,'\n')
+ const lines=normalized.split('\n')
  return <div className="assistant-formatted">{lines.map((line,index)=>{
   const trimmed=line.trim()
   if(!trimmed)return <div className="assistant-line-space" key={index}/>
-  if(/^[-•]\\s+/.test(trimmed))return <div className="assistant-list-line" key={index}>{renderAssistantInline(trimmed.replace(/^[-•]\\s+/,''))}</div>
-  if(/^\\d+[.)]\\s+/.test(trimmed))return <div className="assistant-list-line numbered" key={index}>{renderAssistantInline(trimmed)}</div>
+  if(/^[-•]\s+/.test(trimmed))return <div className="assistant-list-line" key={index}>{renderAssistantInline(trimmed.replace(/^[-•]\s+/,''))}</div>
+  if(/^\d+[.)]\s+/.test(trimmed))return <div className="assistant-list-line numbered" key={index}>{renderAssistantInline(trimmed)}</div>
   return <p key={index}>{renderAssistantInline(trimmed)}</p>
  })}</div>
 }
