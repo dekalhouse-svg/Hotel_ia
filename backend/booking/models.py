@@ -117,6 +117,7 @@ class AssistantMemory(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="assistant_memory")
     summary = models.TextField(blank=True, default="")
     recent_messages = models.JSONField(default=list, blank=True)
+    total_messages = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
