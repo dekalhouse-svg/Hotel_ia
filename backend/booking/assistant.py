@@ -1,10 +1,13 @@
 """Secure OpenRouter-backed assistant for HotelConnect AI."""
 import json
+import logging
 import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from rest_framework.throttling import SimpleRateThrottle
 from .models import Hotel
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """
 Tu es l'assistante virtuelle officielle de HotelConnect AI. Ton nom public est « Assistante HotelConnect ». Tu ne prétends pas être humaine.
@@ -75,6 +78,7 @@ def get_assistant_answer(message, history=None):
     system = SYSTEM_PROMPT + "\n\nCONTEXTE ACTUEL DU CATALOGUE :\n" + _site_hotel_context()
     payload = {
         "model": os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free"),
+        "models": [os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free"), "openrouter/free"],
         "messages": [{"role": "system", "content": system}, *safe_history, {"role": "user", "content": message}],
         "temperature": 0.35, "max_tokens": 450, "stream": False,
     }
@@ -92,6 +96,8 @@ def get_assistant_answer(message, history=None):
         answer = str(answer).strip()
         return (answer[:5000], None) if answer else (None, "empty_response")
     except HTTPError as exc:
+        logger.warning("OpenRouter returned HTTP %s", exc.code)
         return None, f"provider_http_{exc.code}"
-    except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
+    except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
+        logger.warning("OpenRouter request failed: %s", type(exc).__name__)
         return None, "provider_unavailable"
