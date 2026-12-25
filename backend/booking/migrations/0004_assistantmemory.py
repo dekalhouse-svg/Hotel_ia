@@ -2,15 +2,15 @@
 from django.conf import settings
 from django.db import migrations, models
 import django.db.models.deletion
+from booking.models import AssistantMemory as CurrentAssistantMemory
 
 
 def ensure_assistant_memory_table(apps, schema_editor):
-    AssistantMemory = apps.get_model("booking", "AssistantMemory")
-    table_name = AssistantMemory._meta.db_table
+    table_name = CurrentAssistantMemory._meta.db_table
     with schema_editor.connection.cursor() as cursor:
         existing_tables = set(schema_editor.connection.introspection.table_names(cursor))
     if table_name not in existing_tables:
-        schema_editor.create_model(AssistantMemory)
+        schema_editor.create_model(CurrentAssistantMemory)
 
 
 class Migration(migrations.Migration):
