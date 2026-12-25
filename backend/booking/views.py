@@ -1,3 +1,4 @@
+import logging
 import json
 from datetime import timedelta
 from secrets import token_hex
@@ -17,6 +18,8 @@ from .models import Hotel, RoomType, Inventory, HotelRoom, Booking, BookingLine,
 from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, PaymentSerializer
 from .assistant import get_assistant_answer, AssistantRateThrottle, refresh_assistant_memory
 from .models import AssistantMemory
+
+logger = logging.getLogger(__name__)
 
 class EmailBasicAuthentication(BasicAuthentication):
     def authenticate_credentials(self, userid, password, request=None):
@@ -272,11 +275,25 @@ class GuidedAssistant(APIView):
         memory_summary = ""
         account_context = ""
         if request.user and request.user.is_authenticated:
-            memory, _ = AssistantMemory.objects.get_or_create(user=request.user)
-            history = memory.recent_messages[-12:]
-            memory_summary = memory.summary
-            account_context = _assistant_account_context(request.user)
-        answer, error = get_assistant_answer(message, history, memory_summary, account_context)
+            try:
+                memory, _ = AssistantMemory.objects.get_or_create(user=request.user)
+                history = memory.recent_messages[-12:]
+                memory_summary = memory.summary
+            except Exception:
+                # The chat must remain available even if the optional memory table is unavailable.
+                logger.exception("HotelConnect assistant: unable to load persistent memory")
+                memory = None
+            try:
+                account_context = _assistant_account_context(request.user)
+            except Exception:
+                # Never turn an account-context issue into an unhandled HTTP 500.
+                logger.exception("HotelConnect assistant: unable to build private account context")
+                account_context = ""
+        try:
+            answer, error = get_assistant_answer(message, history, memory_summary, account_context)
+        except Exception:
+            logger.exception("HotelConnect assistant: unexpected provider/runtime error")
+            return Response({"detail": "Le service IA rencontre une erreur technique. Réessayez dans quelques instants.", "code": "assistant_runtime_error"}, status=502)
         if error == "missing_key":
             return Response({"detail": "L'assistante est momentanément indisponible."}, status=503)
         if error:
@@ -285,13 +302,17 @@ class GuidedAssistant(APIView):
             return Response({"detail": "Je rencontre un problème pour formuler ma réponse. Veuillez réessayer."}, status=502)
         answer = answer.strip()
         if memory is not None:
-            updated = [*history, {"role": "user", "content": message}, {"role": "assistant", "content": answer}]
-            memory.recent_messages = updated[-20:]
-            memory.total_messages += 2
-            if memory.total_messages >= 10 and memory.total_messages % 10 == 0:
-                memory.summary = refresh_assistant_memory(memory.summary, updated)
-                memory.recent_messages = updated[-8:]
-            memory.save(update_fields=["summary", "recent_messages", "total_messages", "updated_at"])
+            try:
+                updated = [*history, {"role": "user", "content": message}, {"role": "assistant", "content": answer}]
+                memory.recent_messages = updated[-20:]
+                memory.total_messages += 2
+                if memory.total_messages >= 10 and memory.total_messages % 10 == 0:
+                    memory.summary = refresh_assistant_memory(memory.summary, updated)
+                    memory.recent_messages = updated[-8:]
+                memory.save(update_fields=["summary", "recent_messages", "total_messages", "updated_at"])
+            except Exception:
+                # A persistence failure must not discard a valid AI answer.
+                logger.exception("HotelConnect assistant: unable to save persistent memory")
         return Response({"intent": "ai_assistant", "answer": answer, "fallback": False})
 
 
