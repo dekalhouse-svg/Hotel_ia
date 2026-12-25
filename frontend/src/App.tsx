@@ -14,18 +14,23 @@ type ClientBooking={id:number,reference:string,hotel:number,hotel_name:string,ho
 const money=(n:number,locale:string)=>new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(n)+' FCFA'
 
 function renderAssistantInline(text:string){
- return text.split(/(\*\*[^*]+\*\*)/g).map((part,index)=>{
-  if(part.startsWith('**')&&part.endsWith('**'))return <strong key={index}>{part.slice(2,-2)}</strong>
-  return part
+ const tick=String.fromCharCode(96)
+ const pattern=new RegExp('(\\*\\*.+?\\*\\*|\\*[^*\\n]+\\*|'+tick+'[^'+tick+'\\n]+'+tick+')','g')
+ return text.split(pattern).map((part,index)=>{
+  if(part.startsWith('**')&&part.endsWith('**')&&part.length>4)return <strong key={index}>{part.slice(2,-2)}</strong>
+  if(part.startsWith('*')&&part.endsWith('*')&&part.length>2)return <em key={index}>{part.slice(1,-1)}</em>
+  if(part.startsWith(tick)&&part.endsWith(tick)&&part.length>2)return <code key={index}>{part.slice(1,-1)}</code>
+  return part.replace(/\\*\\*/g,'').replace(new RegExp(tick,'g'),'')
  })
 }
 function AssistantMessage({text}:{text:string}){
- const lines=text.replace(/\r/g,'').split('\n')
+ const normalized=text.replace(/\\r/g,'').replace(/[ \\t]+\\n/g,'\\n')
+ const lines=normalized.split('\\n')
  return <div className="assistant-formatted">{lines.map((line,index)=>{
   const trimmed=line.trim()
   if(!trimmed)return <div className="assistant-line-space" key={index}/>
-  if(/^[-•]\s+/.test(trimmed))return <div className="assistant-list-line" key={index}>{renderAssistantInline(trimmed.replace(/^[-•]\s+/,''))}</div>
-  if(/^\d+[.)]\s+/.test(trimmed))return <div className="assistant-list-line numbered" key={index}>{renderAssistantInline(trimmed)}</div>
+  if(/^[-•]\\s+/.test(trimmed))return <div className="assistant-list-line" key={index}>{renderAssistantInline(trimmed.replace(/^[-•]\\s+/,''))}</div>
+  if(/^\\d+[.)]\\s+/.test(trimmed))return <div className="assistant-list-line numbered" key={index}>{renderAssistantInline(trimmed)}</div>
   return <p key={index}>{renderAssistantInline(trimmed)}</p>
  })}</div>
 }
