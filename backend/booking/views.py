@@ -14,7 +14,8 @@ from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from .models import Hotel, RoomType, Inventory, HotelRoom, Booking, BookingLine, Review, Favorite, PaymentRecord, Notification
 from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, PaymentSerializer
-from .assistant import get_assistant_answer, AssistantRateThrottle
+from .assistant import get_assistant_answer, AssistantRateThrottle, refresh_assistant_memory
+from .models import AssistantMemory
 
 class EmailBasicAuthentication(BasicAuthentication):
     def authenticate_credentials(self, userid, password, request=None):
@@ -228,7 +229,7 @@ class Dashboard(APIView):
 
 class GuidedAssistant(APIView):
     permission_classes = [AllowAny]
-    authentication_classes = []
+    authentication_classes = [EmailBasicAuthentication]
     throttle_classes = [AssistantRateThrottle]
 
     def post(self, request):
@@ -241,7 +242,13 @@ class GuidedAssistant(APIView):
         history = request.data.get("history", [])
         if not isinstance(history, list):
             history = []
-        answer, error = get_assistant_answer(message, history)
+        memory = None
+        memory_summary = ""
+        if request.user and request.user.is_authenticated:
+            memory, _ = AssistantMemory.objects.get_or_create(user=request.user)
+            history = memory.recent_messages[-12:]
+            memory_summary = memory.summary
+        answer, error = get_assistant_answer(message, history, memory_summary)
         if error == "missing_key":
             return Response({"detail": "L'assistante est momentanément indisponible."}, status=503)
         if error:
@@ -249,7 +256,15 @@ class GuidedAssistant(APIView):
         if not isinstance(answer, str) or not answer.strip() or answer.strip().lower() in {"none", "null", "undefined"}:
             answer = "Je rencontre un petit problème pour formuler ma réponse. Pour vos réservations, ouvrez « Mon espace », puis « Séjours »."
             return Response({"intent": "ai_assistant", "answer": answer, "fallback": True})
-        return Response({"intent": "ai_assistant", "answer": answer.strip(), "fallback": False})
+        answer = answer.strip()
+        if memory is not None:
+            updated = [*history, {"role": "user", "content": message}, {"role": "assistant", "content": answer}]
+            memory.recent_messages = updated[-20:]
+            if len(updated) >= 10 and len(updated) % 10 < 2:
+                memory.summary = refresh_assistant_memory(memory.summary, updated)
+                memory.recent_messages = updated[-8:]
+            memory.save(update_fields=["summary", "recent_messages", "updated_at"])
+        return Response({"intent": "ai_assistant", "answer": answer, "fallback": False})
 
 
 class ProfileUpdate(APIView):
@@ -301,3 +316,16 @@ class AuthCheck(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
         return Response({"authenticated": True, "username": request.user.username, "is_staff": request.user.is_staff, "user": {"username": request.user.username, "first_name": request.user.first_name, "last_name": request.user.last_name, "email": request.user.email}})
+
+
+class AssistantMemoryView(APIView):
+    authentication_classes = [EmailBasicAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        memory, _ = AssistantMemory.objects.get_or_create(user=request.user)
+        return Response({"has_memory": bool(memory.summary or memory.recent_messages), "updated_at": memory.updated_at})
+
+    def delete(self, request):
+        AssistantMemory.objects.filter(user=request.user).delete()
+        return Response({"deleted": True, "detail": "La mémoire de votre assistante a été effacée."})
