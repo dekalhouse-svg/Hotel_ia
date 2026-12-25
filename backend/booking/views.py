@@ -14,6 +14,7 @@ from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from .models import Hotel, RoomType, Inventory, HotelRoom, Booking, BookingLine, Review, Favorite, PaymentRecord, Notification
 from .serializers import HotelSerializer, BookingSerializer, ReviewSerializer, PaymentSerializer
+from .assistant import get_assistant_answer, AssistantRateThrottle
 
 class EmailBasicAuthentication(BasicAuthentication):
     def authenticate_credentials(self, userid, password, request=None):
@@ -227,20 +228,26 @@ class Dashboard(APIView):
 
 class GuidedAssistant(APIView):
     permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [AssistantRateThrottle]
+
     def post(self, request):
-        message = (request.data.get("message") or "").lower()
-        if any(x in message for x in ["bonjour", "salut", "hello"]):
-            answer, step = "Bonjour ! Je peux vous aider à trouver un hôtel. Dans quelle ville souhaitez-vous séjourner : Cotonou, Abomey-Calavi ou Porto-Novo ?", "ask_city"
-        elif any(x in message for x in ["cotonou", "abomey", "porto"]):
-            city = "Cotonou" if "cotonou" in message else ("Abomey-Calavi" if "abomey" in message else "Porto-Novo")
-            hotels = Hotel.objects.filter(city__icontains=city, status="approved")
-            answer = f"Voici les hôtels disponibles à {city} : " + (", ".join(h.name for h in hotels) if hotels.exists() else "aucun hôtel de démonstration pour le moment.")
-            step = "show_results"
-        elif "réservation" in message or "reserver" in message or "réserver" in message:
-            answer, step = "Pour préparer une réservation, choisissez d'abord un hôtel, puis ses dates et le nombre de chambres. Vous pourrez vérifier le devis avant de confirmer.", "booking_help"
-        else:
-            answer, step = "Je peux rechercher un hôtel par ville, présenter les établissements et expliquer comment réserver. Essayez : « Je cherche un hôtel à Cotonou ».", "help"
-        return Response({"intent": step, "answer": answer, "fallback": True})
+        message = request.data.get("message")
+        if not isinstance(message, str) or not message.strip():
+            return Response({"detail": "Veuillez saisir un message."}, status=400)
+        message = message.strip()
+        if len(message) > 2000:
+            return Response({"detail": "Votre message est trop long (maximum 2 000 caractères)."}, status=400)
+        history = request.data.get("history", [])
+        if not isinstance(history, list):
+            history = []
+        answer, error = get_assistant_answer(message, history)
+        if error == "missing_key":
+            return Response({"detail": "L'assistante est momentanément indisponible."}, status=503)
+        if error:
+            return Response({"detail": "Impossible de joindre l'assistante pour le moment. Réessayez dans quelques instants."}, status=502)
+        return Response({"intent": "ai_assistant", "answer": answer, "fallback": False})
+
 
 class ProfileUpdate(APIView):
     authentication_classes = [EmailBasicAuthentication]
