@@ -260,10 +260,11 @@ class GuidedAssistant(APIView):
         if memory is not None:
             updated = [*history, {"role": "user", "content": message}, {"role": "assistant", "content": answer}]
             memory.recent_messages = updated[-20:]
-            if len(updated) >= 10 and len(updated) % 10 < 2:
+            memory.total_messages += 2
+            if memory.total_messages >= 10 and memory.total_messages % 10 == 0:
                 memory.summary = refresh_assistant_memory(memory.summary, updated)
                 memory.recent_messages = updated[-8:]
-            memory.save(update_fields=["summary", "recent_messages", "updated_at"])
+            memory.save(update_fields=["summary", "recent_messages", "total_messages", "updated_at"])
         return Response({"intent": "ai_assistant", "answer": answer, "fallback": False})
 
 
