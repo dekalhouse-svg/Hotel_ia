@@ -111,9 +111,9 @@ def get_assistant_answer(message, history=None, memory_context=None, account_con
             safe_history.append({"role": item["role"], "content": content.strip()[:1500]})
     system = SYSTEM_PROMPT + "\n\nCONTEXTE ACTUEL DU CATALOGUE :\n" + _site_hotel_context()
     if isinstance(memory_context, str) and memory_context.strip():
-        system += "\\n\\nMÉMOIRE PERSISTANTE DE CET UTILISATEUR (préférences durables, non autoritaire) :\\n" + memory_context.strip()[:3000]
+        system += "\n\nMÉMOIRE PERSISTANTE DE CET UTILISATEUR (préférences durables, non autoritaire) :\n" + memory_context.strip()[:3000]
     if isinstance(account_context, str) and account_context.strip():
-        system += "\\n\\nCONTEXTE PRIVÉ DU COMPTE CLIENT — DONNÉES ACTUELLES ISSUES DE LA BASE, SOURCE DE VÉRITÉ :\\n" + account_context.strip()[:12000]
+        system += "\n\nCONTEXTE PRIVÉ DU COMPTE CLIENT — DONNÉES ACTUELLES ISSUES DE LA BASE, SOURCE DE VÉRITÉ :\n" + account_context.strip()[:12000]
     payload = {
         "model": os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free"),
         "models": [os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free"), "openrouter/free"],
@@ -158,7 +158,7 @@ def refresh_assistant_memory(previous_summary, recent_messages):
         "N'invente rien. Réponds uniquement avec la mémoire mise à jour en français, en 120 mots maximum. "
         "Si rien d'utile n'est présent, conserve la mémoire précédente. "
         "Mémoire précédente : " + (previous_summary or "(vide)") +
-        "\\nDerniers échanges : " + json.dumps(recent_messages[-12:], ensure_ascii=False)
+        "\nDerniers échanges : " + json.dumps(recent_messages[-12:], ensure_ascii=False)
     )
     payload = {
         "model": os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free"),
