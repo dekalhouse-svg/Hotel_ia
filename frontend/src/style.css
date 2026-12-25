@@ -233,3 +233,20 @@
   border-color:#4a6672;
   color:#80e2d5;
 }
+
+
+/* Dark-theme contrast: photo selection label and favorite control only. */
+:root[data-theme="dark"] .hotel-photo .photo-tag{
+  background:rgba(13,31,40,.92)!important;
+  color:#f4fbfc!important;
+  border:1px solid rgba(255,255,255,.28);
+  box-shadow:0 2px 8px rgba(0,0,0,.22);
+}
+:root[data-theme="dark"] .hotel-photo .heart{
+  background:#f4fbfc!important;
+  color:#176e68!important;
+  border:1px solid rgba(13,31,40,.18);
+}
+:root[data-theme="dark"] .hotel-photo .heart[aria-pressed="true"]{
+  color:#d94363!important;
+}
