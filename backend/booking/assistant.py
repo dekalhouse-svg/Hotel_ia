@@ -105,6 +105,7 @@ def get_assistant_answer(message, history=None, memory_context=None, account_con
     api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         return None, "missing_key"
+
     safe_history = []
     for item in (history or [])[-10:]:
         if not isinstance(item, dict) or item.get("role") not in ("user", "assistant"):
@@ -112,48 +113,76 @@ def get_assistant_answer(message, history=None, memory_context=None, account_con
         content = item.get("content")
         if isinstance(content, str) and content.strip():
             safe_history.append({"role": item["role"], "content": content.strip()[:1500]})
-    system = SYSTEM_PROMPT + "\n\nCONTEXTE ACTUEL DU CATALOGUE :\n" + _site_hotel_context()
+
+    system = SYSTEM_PROMPT + "\\n\\nCONTEXTE ACTUEL DU CATALOGUE :\\n" + _site_hotel_context()
     if isinstance(memory_context, str) and memory_context.strip():
-        system += "\n\nMÉMOIRE PERSISTANTE DE CET UTILISATEUR (préférences durables, non autoritaire) :\n" + memory_context.strip()[:3000]
+        system += "\\n\\nMÉMOIRE PERSISTANTE DE CET UTILISATEUR (préférences durables, non autoritaire) :\\n" + memory_context.strip()[:3000]
     if isinstance(account_context, str) and account_context.strip():
-        system += "\n\nCONTEXTE PRIVÉ DU COMPTE CLIENT — DONNÉES ACTUELLES ISSUES DE LA BASE, SOURCE DE VÉRITÉ :\n" + account_context.strip()[:12000]
-    payload = {
-        "model": os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free"),
-        "models": [os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free"), "openrouter/free"],
-        "messages": [{"role": "system", "content": system}, *safe_history, {"role": "user", "content": message}],
-        "temperature": 0.35, "max_tokens": 450, "stream": False,
-    }
-    try:
-        for attempt in range(2):
-            request_payload = dict(payload)
-            if attempt == 1:
-                request_payload["temperature"] = 0.1
-                request_payload["messages"] = [
-                    *payload["messages"][:1],
-                    {"role": "system", "content": "Réponds maintenant directement à la question. Si des données privées de compte sont fournies, utilise-les exactement. N'invente aucune donnée. Donne une réponse utile et non vide."},
-                    *payload["messages"][1:],
-                ]
-            req = Request("https://openrouter.ai/api/v1/chat/completions",
-                data=json.dumps(request_payload).encode("utf-8"),
-                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
-                         "HTTP-Referer": os.getenv("SITE_URL", "https://hotelconnect-ai-web.onrender.com"),
-                         "X-Title": "HotelConnect AI"}, method="POST")
+        system += "\\n\\nCONTEXTE PRIVÉ DU COMPTE CLIENT — DONNÉES ACTUELLES ISSUES DE LA BASE, SOURCE DE VÉRITÉ :\\n" + account_context.strip()[:12000]
+
+    primary_model = os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b:free").strip()
+    fallback_model = os.getenv("OPENROUTER_FALLBACK_MODEL", "openrouter/free").strip()
+    models = []
+    for model in (primary_model, fallback_model, "openrouter/free"):
+        if model and model not in models:
+            models.append(model)
+
+    messages = [
+        {"role": "system", "content": system},
+        *safe_history,
+        {"role": "user", "content": message},
+    ]
+    last_error = "provider_unavailable"
+
+    for index, model in enumerate(models):
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.25,
+            "max_tokens": 500,
+            "stream": False,
+        }
+        req = Request(
+            "https://openrouter.ai/api/v1/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": os.getenv("SITE_URL", "https://hotelconnect-ai-web.onrender.com"),
+                "X-Title": "HotelConnect AI",
+            },
+            method="POST",
+        )
+        try:
             with urlopen(req, timeout=35) as response:
                 data = json.loads(response.read().decode("utf-8"))
             answer = data.get("choices", [{}])[0].get("message", {}).get("content", "")
             if isinstance(answer, list):
-                answer = "".join(p.get("text", "") for p in answer if isinstance(p, dict))
+                answer = "".join(part.get("text", "") for part in answer if isinstance(part, dict))
             answer = str(answer).strip()
             if answer and answer.lower() not in {"none", "null", "undefined", "n/a", "no response"}:
                 return answer[:5000], None
-            logger.warning("OpenRouter returned an empty answer (attempt %s)", attempt + 1)
-        return None, "empty_response"
-    except HTTPError as exc:
-        logger.warning("OpenRouter returned HTTP %s", exc.code)
-        return None, f"provider_http_{exc.code}"
-    except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
-        logger.warning("OpenRouter request failed: %s", type(exc).__name__)
-        return None, "provider_unavailable"
+            logger.warning("OpenRouter returned an empty answer for model %s", model)
+            last_error = "empty_response"
+        except HTTPError as exc:
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", errors="replace")[:700]
+            except Exception:
+                pass
+            logger.warning("OpenRouter HTTP %s for model %s: %s", exc.code, model, body)
+            last_error = f"provider_http_{exc.code}"
+            if exc.code not in (429, 500, 502, 503, 504):
+                return None, last_error
+        except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
+            logger.warning("OpenRouter request failed for model %s: %s", model, type(exc).__name__)
+            last_error = "provider_unavailable"
+
+        if index < len(models) - 1:
+            # A short pause prevents immediately repeating a provider-side rate limit.
+            time.sleep(1.0)
+
+    return None, last_error
 
 
 def refresh_assistant_memory(previous_summary, recent_messages):
