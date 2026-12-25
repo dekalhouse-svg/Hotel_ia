@@ -173,7 +173,7 @@ def get_assistant_answer(message, history=None, memory_context=None, account_con
                 pass
             logger.warning("OpenRouter HTTP %s for model %s: %s", exc.code, model, body)
             last_error = f"provider_http_{exc.code}"
-            if exc.code not in (429, 500, 502, 503, 504):
+            if exc.code not in (404, 429, 500, 502, 503, 504):
                 return None, last_error
         except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
             logger.warning("OpenRouter request failed for model %s: %s", model, type(exc).__name__)
