@@ -188,3 +188,48 @@
  .search-panel label{padding:12px 10px}
  .search-panel button{grid-column:auto;width:100%;min-height:48px}
 }
+
+/* Desktop search action stays compact; reserve the full-width action for mobile/tablet. */
+@media (min-width:901px) and (max-width:1200px){
+  .search-panel button{
+    grid-column:auto;
+    justify-self:end;
+    align-self:stretch;
+    width:auto;
+    min-width:170px;
+    min-height:44px;
+    padding:0 20px;
+  }
+}
+
+/* Strong contrast for every piece of text inside hotel cards in dark mode. */
+:root[data-theme="dark"] .hotel-card{
+  background:#172b35;
+  border-color:#3a535f;
+  color:#edf4f6;
+}
+:root[data-theme="dark"] .hotel-info,
+:root[data-theme="dark"] .hotel-info h3,
+:root[data-theme="dark"] .hotel-bottom strong{
+  color:#f0f6f8;
+}
+:root[data-theme="dark"] .hotel-info>p{
+  color:#d0dce1!important;
+  opacity:1;
+}
+:root[data-theme="dark"] .hotel-location{
+  color:#72dfd0;
+}
+:root[data-theme="dark"] .amenities span{
+  background:#29434e;
+  color:#e0edf0;
+}
+:root[data-theme="dark"] .hotel-bottom small,
+:root[data-theme="dark"] .hotel-price-missing{
+  color:#b9c9d0;
+}
+:root[data-theme="dark"] .outline-btn{
+  background:#203944;
+  border-color:#4a6672;
+  color:#80e2d5;
+}
