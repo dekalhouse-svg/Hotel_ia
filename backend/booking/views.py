@@ -246,7 +246,10 @@ class GuidedAssistant(APIView):
             return Response({"detail": "L'assistante est momentanément indisponible."}, status=503)
         if error:
             return Response({"detail": "Impossible de joindre l'assistante pour le moment. Réessayez dans quelques instants."}, status=502)
-        return Response({"intent": "ai_assistant", "answer": answer, "fallback": False})
+        if not isinstance(answer, str) or not answer.strip() or answer.strip().lower() in {"none", "null", "undefined"}:
+            answer = "Je rencontre un petit problème pour formuler ma réponse. Pour vos réservations, ouvrez « Mon espace », puis « Séjours »."
+            return Response({"intent": "ai_assistant", "answer": answer, "fallback": True})
+        return Response({"intent": "ai_assistant", "answer": answer.strip(), "fallback": False})
 
 
 class ProfileUpdate(APIView):
