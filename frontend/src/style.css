@@ -168,3 +168,23 @@
 
 .chat-head-actions{display:flex;align-items:center;gap:10px}
 .chat-head-actions .chat-memory-clear{width:auto;height:auto;padding:6px 9px;border:1px solid currentColor;border-radius:7px;background:transparent;color:inherit;font-size:11px;white-space:nowrap}
+
+
+/* Responsive search bar: prevent the action button from being clipped on narrow screens. */
+.search-panel{grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch}
+.search-panel label{min-width:0;overflow:hidden}
+.search-panel label svg{flex:0 0 auto}
+.search-panel label span,.search-panel input,.search-panel select{min-width:0}
+.search-panel button{min-width:0;white-space:nowrap;padding:0 18px}
+:root[data-theme="dark"] .hotel-info>p{color:#c7d5dc!important;opacity:1}
+:root[data-theme="dark"] .hotel-info h3{color:#f0f5f7}
+@media(max-width:1200px){
+ .search-panel{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .search-panel label{padding:11px 12px;border-right:0;border-bottom:1px solid var(--line)}
+ .search-panel button{grid-column:1/-1;min-height:48px;padding:12px 18px}
+}
+@media(max-width:650px){
+ .search-panel{grid-template-columns:minmax(0,1fr)}
+ .search-panel label{padding:12px 10px}
+ .search-panel button{grid-column:auto;width:100%;min-height:48px}
+}
