@@ -134,3 +134,13 @@
  .topbar .nav-theme .theme-toggle{width:100%;min-height:42px;justify-content:flex-start;display:flex;gap:10px;padding:0 12px}
  .topbar .nav-theme .theme-toggle::after{content:"Thème";font-size:12px;font-weight:700}
 }
+
+
+/* Keep dark branded surfaces independent from the semantic text color token. */
+:root[data-theme="dark"] .assistant-banner,
+:root[data-theme="dark"] .chat-head{background:#102c3a;color:#ffffff}
+:root[data-theme="dark"] .assistant-banner h2,
+:root[data-theme="dark"] .chat-head strong{color:#ffffff}
+:root[data-theme="dark"] .assistant-banner p,
+:root[data-theme="dark"] .chat-head small{color:#c4d4dc}
+:root[data-theme="dark"] .assistant-banner .eyebrow{color:#70d2c3}
