@@ -120,22 +120,31 @@ def get_assistant_answer(message, history=None, memory_context=None, account_con
         "messages": [{"role": "system", "content": system}, *safe_history, {"role": "user", "content": message}],
         "temperature": 0.35, "max_tokens": 450, "stream": False,
     }
-    req = Request("https://openrouter.ai/api/v1/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
-                 "HTTP-Referer": os.getenv("SITE_URL", "https://hotelconnect-ai-web.onrender.com"),
-                 "X-Title": "HotelConnect AI"}, method="POST")
     try:
-        with urlopen(req, timeout=35) as response:
-            data = json.loads(response.read().decode("utf-8"))
-        answer = data.get("choices", [{}])[0].get("message", {}).get("content", "")
-        if isinstance(answer, list):
-            answer = "".join(p.get("text", "") for p in answer if isinstance(p, dict))
-        answer = str(answer).strip()
-        if answer.lower() in {"none", "null", "undefined", "n/a", "no response"}:
-            logger.warning("OpenRouter returned an unusable empty-like answer")
-            return None, "empty_response"
-        return (answer[:5000], None) if answer else (None, "empty_response")
+        for attempt in range(2):
+            request_payload = dict(payload)
+            if attempt == 1:
+                request_payload["temperature"] = 0.1
+                request_payload["messages"] = [
+                    *payload["messages"][:1],
+                    {"role": "system", "content": "Réponds maintenant directement à la question. Si des données privées de compte sont fournies, utilise-les exactement. N'invente aucune donnée. Donne une réponse utile et non vide."},
+                    *payload["messages"][1:],
+                ]
+            req = Request("https://openrouter.ai/api/v1/chat/completions",
+                data=json.dumps(request_payload).encode("utf-8"),
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
+                         "HTTP-Referer": os.getenv("SITE_URL", "https://hotelconnect-ai-web.onrender.com"),
+                         "X-Title": "HotelConnect AI"}, method="POST")
+            with urlopen(req, timeout=35) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            answer = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+            if isinstance(answer, list):
+                answer = "".join(p.get("text", "") for p in answer if isinstance(p, dict))
+            answer = str(answer).strip()
+            if answer and answer.lower() not in {"none", "null", "undefined", "n/a", "no response"}:
+                return answer[:5000], None
+            logger.warning("OpenRouter returned an empty answer (attempt %s)", attempt + 1)
+        return None, "empty_response"
     except HTTPError as exc:
         logger.warning("OpenRouter returned HTTP %s", exc.code)
         return None, f"provider_http_{exc.code}"
