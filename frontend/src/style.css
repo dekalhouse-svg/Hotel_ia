@@ -144,3 +144,24 @@
 :root[data-theme="dark"] .assistant-banner p,
 :root[data-theme="dark"] .chat-head small{color:#c4d4dc}
 :root[data-theme="dark"] .assistant-banner .eyebrow{color:#70d2c3}
+
+/* Readable assistant message formatting */
+.assistant-formatted p{margin:0 0 7px}
+.assistant-formatted p:last-child{margin-bottom:0}
+.assistant-formatted strong{font-weight:750}
+.assistant-formatted code{font-family:ui-monospace,monospace;background:#e9eff2;padding:1px 4px;border-radius:4px}
+.assistant-line-space{height:6px}
+.assistant-list-line{position:relative;padding-left:13px;margin:3px 0}
+.assistant-list-line:before{content:"";position:absolute;left:2px;top:.65em;width:4px;height:4px;border-radius:50%;background:currentColor}
+.bubble{white-space:normal;overflow-wrap:anywhere}
+:root[data-theme="dark"] .chat-panel{background:#10232d;border-color:#38515d}
+:root[data-theme="dark"] .chat-head{background:#173744;color:#f3f8fa;border-bottom:1px solid #38515d}
+:root[data-theme="dark"] .chat-head small{color:#c2d4dc}
+:root[data-theme="dark"] .chat-head button{color:#f3f8fa}
+:root[data-theme="dark"] .chat-body{background:#0d1d26}
+:root[data-theme="dark"] .bubble.bot{background:#192f3a;color:#edf5f7;border-color:#38515d}
+:root[data-theme="dark"] .bubble.user{background:#145b54;color:#f2fffc;border-color:#28796f}
+:root[data-theme="dark"] .chat-compose{background:#142a34;border-color:#38515d}
+:root[data-theme="dark"] .chat-compose input{background:#1b3541;color:#f3f8fa;border-color:#45616d}
+:root[data-theme="dark"] .chat-compose input::placeholder{color:#b4c5cc}
+:root[data-theme="dark"] .assistant-formatted code{background:#29414c;color:#f3f8fa}
