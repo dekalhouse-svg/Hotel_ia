@@ -227,6 +227,31 @@ class Dashboard(APIView):
             return Response({"role": "owner", "hotels": owned.count(), "bookings": Booking.objects.filter(hotel__in=owned).count(), "revenue_recorded": sum(p.amount for p in PaymentRecord.objects.filter(booking__hotel__in=owned))})
         return Response({"role": "client", "bookings": Booking.objects.filter(guest=user).count(), "favorites": Favorite.objects.filter(user=user).count()})
 
+def _assistant_account_context(user):
+    """Build a private, read-only snapshot of the authenticated client account."""
+    if not user or not user.is_authenticated:
+        return ""
+    full_name = " ".join(part for part in [user.first_name, user.last_name] if part).strip() or user.get_username()
+    total_count = Booking.objects.filter(guest=user).count()
+    status_counts = {label: Booking.objects.filter(guest=user, status=value).count() for value, label in Booking.STATUS}
+    bookings = list(Booking.objects.filter(guest=user).select_related('hotel').prefetch_related('lines__room_type', 'payments').order_by('-created_at')[:100])
+    rows = []
+    for booking in bookings:
+        recorded_paid = sum(payment.amount for payment in booking.payments.all())
+        paid_amount = booking.total_amount if booking.payment_status == "paid" else min(recorded_paid, booking.total_amount)
+        remaining = max(0, booking.total_amount - paid_amount)
+        rooms = ", ".join("{} (x{})".format(line.room_type.name, line.quantity) for line in booking.lines.all()) or "Non précisé"
+        rows.append("- Référence {} | Hôtel : {}, {} | Arrivée : {} | Départ : {} | Voyageurs : {} | Chambre(s) : {} | Statut : {} ({}) | Paiement : {} ({}) | Total : {} | Déjà payé/enregistré : {} | Solde restant : {} | Créée le : {}".format(booking.reference, booking.hotel.name, booking.hotel.city, booking.check_in.isoformat(), booking.check_out.isoformat(), booking.guests, rooms, booking.get_status_display(), booking.status, booking.get_payment_status_display(), booking.payment_status, booking.total_amount, paid_amount, remaining, timezone.localtime(booking.created_at).date().isoformat()))
+    return chr(10).join([
+        "Nom du client : {}".format(full_name),
+        "Nombre total de réservations sur le compte : {}".format(total_count),
+        "Réservations par statut : {}".format(json.dumps(status_counts, ensure_ascii=False)),
+        "Date locale du serveur : {}".format(timezone.localdate().isoformat()),
+        "Montants exprimés dans la devise configurée par la plateforme (ne pas inventer de devise).",
+        "Détail des réservations les plus récentes (maximum 100) :",
+        chr(10).join(rows) if rows else "Aucune réservation enregistrée pour ce compte."
+    ])
+
 class GuidedAssistant(APIView):
     permission_classes = [AllowAny]
     authentication_classes = [EmailBasicAuthentication]
@@ -244,18 +269,19 @@ class GuidedAssistant(APIView):
             history = []
         memory = None
         memory_summary = ""
+        account_context = ""
         if request.user and request.user.is_authenticated:
             memory, _ = AssistantMemory.objects.get_or_create(user=request.user)
             history = memory.recent_messages[-12:]
             memory_summary = memory.summary
-        answer, error = get_assistant_answer(message, history, memory_summary)
+            account_context = _assistant_account_context(request.user)
+        answer, error = get_assistant_answer(message, history, memory_summary, account_context)
         if error == "missing_key":
             return Response({"detail": "L'assistante est momentanément indisponible."}, status=503)
         if error:
             return Response({"detail": "Impossible de joindre l'assistante pour le moment. Réessayez dans quelques instants."}, status=502)
         if not isinstance(answer, str) or not answer.strip() or answer.strip().lower() in {"none", "null", "undefined"}:
-            answer = "Je rencontre un petit problème pour formuler ma réponse. Pour vos réservations, ouvrez « Mon espace », puis « Séjours »."
-            return Response({"intent": "ai_assistant", "answer": answer, "fallback": True})
+            return Response({"detail": "Je rencontre un problème pour formuler ma réponse. Veuillez réessayer."}, status=502)
         answer = answer.strip()
         if memory is not None:
             updated = [*history, {"role": "user", "content": message}, {"role": "assistant", "content": answer}]
