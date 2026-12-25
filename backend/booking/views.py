@@ -296,8 +296,12 @@ class GuidedAssistant(APIView):
             return Response({"detail": "Le service IA rencontre une erreur technique. Réessayez dans quelques instants.", "code": "assistant_runtime_error"}, status=502)
         if error == "missing_key":
             return Response({"detail": "L'assistante est momentanément indisponible."}, status=503)
+        if error == "provider_http_429":
+            return Response({"detail": "Le service IA est très sollicité pour le moment. Réessayez dans quelques instants."}, status=503, headers={"Retry-After": "10"})
+        if error == "provider_http_402":
+            return Response({"detail": "Le quota du fournisseur IA est épuisé. L'équipe technique doit vérifier les crédits du service."}, status=503)
         if error:
-            return Response({"detail": "Impossible de joindre l'assistante pour le moment. Réessayez dans quelques instants."}, status=502)
+            return Response({"detail": "L'assistante rencontre actuellement un problème de connexion. Réessayez dans quelques instants."}, status=502)
         if not isinstance(answer, str) or not answer.strip() or answer.strip().lower() in {"none", "null", "undefined"}:
             return Response({"detail": "Je rencontre un problème pour formuler ma réponse. Veuillez réessayer."}, status=502)
         answer = answer.strip()
