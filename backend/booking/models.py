@@ -110,3 +110,15 @@ class Notification(models.Model):
     body = models.CharField(max_length=300)
     read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AssistantMemory(models.Model):
+    """Long-term, user-owned memory for HotelConnect AI."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="assistant_memory")
+    summary = models.TextField(blank=True, default="")
+    recent_messages = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Assistant memory — {self.user_id}"
