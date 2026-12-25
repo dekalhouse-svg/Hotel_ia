@@ -165,3 +165,6 @@
 :root[data-theme="dark"] .chat-compose input{background:#1b3541;color:#f3f8fa;border-color:#45616d}
 :root[data-theme="dark"] .chat-compose input::placeholder{color:#b4c5cc}
 :root[data-theme="dark"] .assistant-formatted code{background:#29414c;color:#f3f8fa}
+
+.chat-head-actions{display:flex;align-items:center;gap:10px}
+.chat-head-actions .chat-memory-clear{width:auto;height:auto;padding:6px 9px;border:1px solid currentColor;border-radius:7px;background:transparent;color:inherit;font-size:11px;white-space:nowrap}
