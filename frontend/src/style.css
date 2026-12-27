@@ -252,3 +252,5 @@
 }
 
 @media(min-width:651px){.public-bottom-tabs{display:none!important}}
+
+.install-backdrop{z-index:1200}.install-modal{max-width:390px;text-align:center;padding:28px}.install-modal>img{width:76px;height:76px;object-fit:contain;margin:0 auto 12px}.install-modal h2{font-size:22px;margin:0 0 10px;color:var(--navy)}.install-modal p{font-size:13px;line-height:1.6;color:var(--muted);margin:0 0 22px}.install-actions{display:flex;gap:10px;justify-content:center}.install-actions button{min-height:44px;min-width:120px}
