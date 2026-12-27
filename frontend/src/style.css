@@ -250,3 +250,5 @@
 :root[data-theme="dark"] .hotel-photo .heart[aria-pressed="true"]{
   color:#d94363!important;
 }
+
+@media(min-width:651px){.public-bottom-tabs{display:none!important}}
