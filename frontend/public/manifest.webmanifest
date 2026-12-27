@@ -9,7 +9,7 @@
   "theme_color": "#102c3a",
   "icons": [
     {
-      "src": "/hotelconnect-logo.svg",
+      "src": "/hotelconnect-app-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
