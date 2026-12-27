@@ -171,7 +171,7 @@
 
 
 /* Responsive search bar: prevent the action button from being clipped on narrow screens. */
-.search-panel{grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch}
+.search-panel{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;align-items:stretch}
 .search-panel label{min-width:0;overflow:hidden}
 .search-panel label svg{flex:0 0 auto}
 .search-panel label span,.search-panel input,.search-panel select{min-width:0}
